@@ -1,0 +1,32 @@
+# Dependencias
+node_modules/
+
+# Variables de entorno (solo se sube .env.example)
+.env
+.env.*
+!.env.example
+
+# Builds
+dist/
+build/
+coverage/
+
+# jsreport: se versionan las plantillas, no los archivos generados
+reports/data/storage/
+reports/data/temp/
+reports/data/fs.lock
+reports/logs/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Dumps y backups de la base de datos
+*.dump
+*.backup
+
+# Editor / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,13 @@
+{
+  "name": "rutasvenezuela",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "install:all": "npm install && npm install --prefix backend && npm install --prefix frontend && npm install --prefix reports",
+    "dev": "concurrently -n back,front,report -c blue,green,magenta \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\" \"npm run dev --prefix reports\"",
+    "db:setup": "powershell -ExecutionPolicy Bypass -File database/run.ps1"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0"
+  }
+}

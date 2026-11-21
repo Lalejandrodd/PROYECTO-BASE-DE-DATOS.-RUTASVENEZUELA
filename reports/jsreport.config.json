@@ -1,0 +1,8 @@
+{
+  "httpPort": 5488,
+  "store": { "provider": "fs" },
+  "blobStorage": { "provider": "fs" },
+  "extensions": {
+    "fs-store": { "dataDirectory": "data" }
+  }
+}
