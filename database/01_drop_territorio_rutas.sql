@@ -1,7 +1,7 @@
 -- 01_drop_luis.sql | Autor: Luis | Equipo 9 - RutasVenezuela (ERE V1.1)
 -- Elimina las tablas R1-R13 (territorio, hitos, anclajes y rutas).
 SET client_encoding TO 'UTF8';
-
+ 
 BEGIN;
 DROP TABLE IF EXISTS completa                   CASCADE;  -- R13
 DROP TABLE IF EXISTS encabeza                   CASCADE;  -- R12
