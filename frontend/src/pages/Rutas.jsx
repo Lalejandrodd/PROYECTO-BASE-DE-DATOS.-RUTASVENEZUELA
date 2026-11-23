@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import { ESTADOS_MOCK, RUTAS_MOCK, EVALUACIONES_MOCK } from '../data/mockData';
 import '../styles/views.css';
+import bannerHatillo from '../assets/bg-casco-historico.jpg';
 
 export default function Rutas() {
   const [searchParams] = useSearchParams();
@@ -433,32 +434,39 @@ export default function Rutas() {
   }
 
   return (
-    <Layout>
-      <div className="wrap">
-        {/* Banner superior idéntico al mockup de Rutas */}
-        <section className="page-banner" aria-labelledby="rutas-heading">
+    <Layout flush>
+      {/* Banner de borde a borde con la imagen del casco histórico de El Hatillo */}
+      <section
+        className="page-banner page-banner--full"
+        aria-labelledby="rutas-heading"
+        style={{ '--banner-img': `url(${bannerHatillo})` }}
+      >
+        <div className="page-banner__inner wrap">
           <div className="page-banner__content">
             <h1 id="rutas-heading" className="page-banner__title">
-              Rutas
+              RUTAS
             </h1>
             <p className="page-banner__sub">
               Recorridos únicos para descubrir lo mejor de Venezuela
             </p>
           </div>
-          <svg
-            className="page-banner__wave"
-            viewBox="0 0 360 110"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M10 85 C 75 15, 145 15, 200 75 C 250 120, 300 40, 355 55"
-              stroke="#E9C59F"
-              strokeWidth="10"
-              strokeLinecap="round"
-            />
-          </svg>
-        </section>
+        </div>
+        <svg
+          className="page-banner__wave"
+          viewBox="0 0 360 110"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M10 85 C 75 15, 145 15, 200 75 C 250 120, 300 40, 355 55"
+            stroke="#E9C59F"
+            strokeWidth="10"
+            strokeLinecap="round"
+          />
+        </svg>
+      </section>
+
+      <div className="wrap">
 
         {/* Layout a 2 columnas: Sidebar de Filtros + Catálogo de Rutas */}
         <div className="explorer-layout">
