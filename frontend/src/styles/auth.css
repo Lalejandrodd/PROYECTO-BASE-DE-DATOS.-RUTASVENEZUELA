@@ -1,0 +1,433 @@
+/* ==========================================================================
+   Vistas de Autenticación y Registro (W01 - W04) | Autor: Andrés Gil
+   Basado en RESOURCES/diseno-ui-mockups.jpg y Primera Entrega (RF-01 a RF-05)
+   ========================================================================== */
+
+.auth-wrap {
+  width: min(1100px, 100% - 2.5rem);
+  margin-inline: auto;
+  padding: 1.5rem 0 2.5rem;
+}
+
+.auth-card {
+  display: grid;
+  grid-template-columns: 0.95fr 1.15fr;
+  min-height: 620px;
+  background: var(--c-sand-soft);
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid rgba(233, 197, 159, 0.75);
+  box-shadow: 0 20px 48px rgba(14, 20, 16, 0.12);
+}
+
+.auth-card__hero {
+  position: relative;
+  padding: 2.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--c-sand-soft);
+  background: url('../assets/bg-hacienda-la-trinidad.jpg') center / cover no-repeat;
+  isolation: isolate;
+}
+
+.auth-card__hero--nature {
+  background-image: linear-gradient(180deg, rgba(14, 20, 16, 0.25), rgba(14, 20, 16, 0.78)),
+    url('https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1000&q=80');
+}
+
+.auth-card__hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    rgba(14, 20, 16, 0.35) 0%,
+    rgba(14, 20, 16, 0.55) 50%,
+    rgba(14, 20, 16, 0.85) 100%
+  );
+}
+
+.auth-card__hero-badge {
+  align-self: flex-start;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(14, 20, 16, 0.6);
+  border: 1px solid rgba(233, 197, 159, 0.4);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-sand);
+}
+
+.auth-card__hero-footer h2 {
+  color: #fff;
+  font-size: 1.75rem;
+  margin-bottom: 0.45rem;
+}
+
+.auth-card__hero-footer p {
+  margin: 0;
+  font-size: 0.95rem;
+  color: rgba(250, 245, 238, 0.88);
+  line-height: 1.5;
+}
+
+.auth-card__panel {
+  padding: 2.6rem 3rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+
+.auth-brand__logo {
+  height: 44px;
+  width: auto;
+  margin-bottom: 0.9rem;
+}
+
+.auth-brand__title {
+  font-size: clamp(1.75rem, 2.8vw, 2.15rem);
+  color: var(--c-ink);
+  margin-bottom: 0.25rem;
+}
+
+.auth-brand__sub {
+  margin: 0;
+  font-size: 0.96rem;
+  color: rgba(14, 20, 16, 0.68);
+}
+
+/* Selector de rol (W01: Visitante | Guía | Comercio aliado | Institución | Administrador) */
+.role-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  padding: 0.35rem;
+  background: rgba(14, 20, 16, 0.06);
+  border-radius: 14px;
+  margin-bottom: 1.35rem;
+}
+
+.role-tab {
+  flex: 1 1 auto;
+  padding: 0.52rem 0.7rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font: 700 0.82rem var(--font);
+  color: rgba(14, 20, 16, 0.72);
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+
+.role-tab:hover {
+  color: var(--c-ink);
+}
+
+.role-tab.is-active {
+  background: var(--c-forest);
+  color: var(--c-sand-soft);
+  box-shadow: 0 3px 10px rgba(30, 51, 34, 0.22);
+}
+
+/* Inputs con icono interno como en el mockup de Iniciar sesión */
+.auth-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  margin-bottom: 1rem;
+}
+
+.auth-input-group label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--c-forest);
+}
+
+.auth-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: #fff;
+  border: 1px solid rgba(14, 20, 16, 0.16);
+  border-radius: 14px;
+  padding: 0 0.9rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.auth-input-wrap:focus-within {
+  border-color: var(--c-forest);
+  box-shadow: 0 0 0 3px rgba(30, 51, 34, 0.12);
+}
+
+.auth-input-wrap .icon {
+  color: rgba(14, 20, 16, 0.48);
+  font-size: 20px;
+  margin-right: 0.6rem;
+}
+
+.auth-input-wrap input,
+.auth-input-wrap select,
+.auth-input-wrap textarea {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 0.78rem 0;
+  font: 500 0.95rem var(--font);
+  color: var(--c-ink);
+}
+
+.auth-input-wrap textarea {
+  resize: vertical;
+  min-height: 74px;
+}
+
+.auth-eye-btn {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: grid;
+  place-items: center;
+  color: rgba(14, 20, 16, 0.55);
+}
+
+.auth-eye-btn .icon {
+  margin: 0;
+}
+
+.auth-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+
+.auth-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.85rem;
+}
+
+.auth-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.25rem 0 1.25rem;
+  font-size: 0.88rem;
+}
+
+.auth-link {
+  color: var(--c-forest);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+}
+
+.auth-link:hover {
+  color: var(--c-orange);
+}
+
+.auth-submit-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 0.9rem 1.4rem;
+  border-radius: 14px;
+  background: var(--c-forest);
+  color: #fff;
+  font-size: 1rem;
+}
+
+.auth-submit-btn:hover {
+  background: #28442d;
+}
+
+.auth-rule-note {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: rgba(233, 197, 159, 0.32);
+  border: 1px solid rgba(233, 197, 159, 0.85);
+  font-size: 0.82rem;
+  color: rgba(14, 20, 16, 0.8);
+  line-height: 1.45;
+}
+
+.auth-footer-links {
+  margin-top: 1.25rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgba(14, 20, 16, 0.1);
+  text-align: center;
+  font-size: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+/* Tarjetas de selección de actor en Crear Cuenta (idénticas al mockup inferior izquierdo) */
+.actor-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 1rem 0 1.35rem;
+}
+
+.actor-card-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid rgba(233, 197, 159, 0.9);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.18s var(--ease), border-color 0.2s, box-shadow 0.2s;
+}
+
+.actor-card-btn:hover {
+  transform: translateX(4px);
+  border-color: var(--c-forest);
+  box-shadow: 0 6px 18px rgba(14, 20, 16, 0.07);
+}
+
+.actor-card-btn__left {
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+}
+
+.actor-card-btn__icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(30, 51, 34, 0.1);
+  color: var(--c-forest);
+  display: grid;
+  place-items: center;
+}
+
+.actor-card-btn__title {
+  display: block;
+  font: 700 1rem var(--font);
+  color: var(--c-ink);
+}
+
+.actor-card-btn__desc {
+  display: block;
+  font-size: 0.82rem;
+  color: rgba(14, 20, 16, 0.62);
+}
+
+/* Chips seleccionables para multivaluados (GUIA_ESPECIALIDADES R29 y GUIA_IDIOMAS R30) */
+.chip-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.chip-toggle {
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(14, 20, 16, 0.22);
+  background: #fff;
+  font: 600 0.83rem var(--font);
+  color: var(--c-ink);
+  cursor: pointer;
+  transition: all 0.18s;
+}
+
+.chip-toggle.is-selected {
+  background: var(--c-forest);
+  color: var(--c-sand-soft);
+  border-color: var(--c-forest);
+}
+
+/* Cajas de estados de carga, error, éxito y vacío (Responsabilidad de Andrés) */
+.status-box {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1.15rem;
+  border-radius: 14px;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+
+.status-box--error {
+  background: rgba(185, 28, 28, 0.1);
+  border: 1px solid rgba(185, 28, 28, 0.35);
+  color: #7f1d1d;
+}
+
+.status-box--success {
+  background: rgba(30, 51, 34, 0.12);
+  border: 1px solid rgba(30, 51, 34, 0.35);
+  color: var(--c-forest);
+}
+
+.status-box--loading,
+.status-box--empty {
+  background: rgba(233, 197, 159, 0.3);
+  border: 1px solid rgba(233, 197, 159, 0.8);
+  color: var(--c-ink);
+}
+
+.status-box__title {
+  font-size: 0.95rem;
+  margin-bottom: 0.15rem;
+}
+
+.status-box__msg {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+/* Barra de sesión activa sobre el formulario cuando el usuario ya ingresó */
+.session-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  border-radius: 16px;
+  background: var(--c-forest);
+  color: var(--c-sand-soft);
+}
+
+@media (max-width: 900px) {
+  .auth-card {
+    grid-template-columns: 1fr;
+  }
+  .auth-card__hero {
+    min-height: 220px;
+  }
+  .auth-card__panel {
+    padding: 1.8rem 1.4rem;
+  }
+  .auth-row-2,
+  .auth-row-3 {
+    grid-template-columns: 1fr;
+  }
+}

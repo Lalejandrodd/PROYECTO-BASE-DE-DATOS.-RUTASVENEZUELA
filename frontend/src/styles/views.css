@@ -1,0 +1,738 @@
+/* ==========================================================================
+   Sistema de Vistas RutasVenezuela — Basado en RESOURCES/diseno-ui-mockups.jpg
+   Paleta oficial: --c-ink (#0E1410), --c-forest (#1E3322), --c-orange (#F06318),
+   --c-sand (#E9C59F), --c-sand-light (#F5ECE1), --c-sand-soft (#FAF5EE)
+   ========================================================================== */
+
+/* Banner superior de sección con línea orgánica ondulada como en el mockup */
+.page-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 2.6rem 2.8rem;
+  margin-bottom: 2.2rem;
+  background: linear-gradient(
+      90deg,
+      rgba(245, 236, 225, 0.96) 0%,
+      rgba(245, 236, 225, 0.85) 42%,
+      rgba(14, 20, 16, 0.45) 100%
+    ),
+    url('../assets/bg-hacienda-la-trinidad.jpg') center / cover no-repeat;
+  border: 1px solid rgba(233, 197, 159, 0.55);
+  box-shadow: 0 12px 32px rgba(14, 20, 16, 0.08);
+}
+
+.page-banner__content {
+  position: relative;
+  z-index: 2;
+  max-width: 520px;
+}
+
+.page-banner__title {
+  font-size: clamp(2rem, 3.8vw, 2.75rem);
+  color: var(--c-ink);
+  margin-bottom: 0.45rem;
+}
+
+.page-banner__sub {
+  margin: 0;
+  font-size: 1.05rem;
+  color: rgba(14, 20, 16, 0.78);
+}
+
+.page-banner__wave {
+  position: absolute;
+  right: -20px;
+  bottom: -10px;
+  width: 340px;
+  height: 110px;
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+/* Botones auxiliares del sistema */
+.btn--forest {
+  background: var(--c-forest);
+  color: var(--c-sand-soft);
+}
+
+.btn--forest:hover {
+  background: #27422c;
+}
+
+.btn--outline {
+  background: #fff;
+  color: var(--c-ink);
+  border: 1px solid rgba(14, 20, 16, 0.18);
+}
+
+.btn--outline:hover {
+  border-color: var(--c-forest);
+}
+
+.btn--sm {
+  padding: 0.45rem 0.95rem;
+  font-size: 0.85rem;
+}
+
+/* Badges de estado */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.badge--ok {
+  background: rgba(30, 51, 34, 0.14);
+  color: var(--c-forest);
+}
+
+.badge--warn {
+  background: rgba(240, 99, 24, 0.16);
+  color: #b5450b;
+}
+
+.badge--danger {
+  background: rgba(185, 28, 28, 0.14);
+  color: #991b1b;
+}
+
+.badge--dark {
+  background: var(--c-ink);
+  color: var(--c-sand-soft);
+}
+
+/* Layout de 2 columnas con sidebar de filtros (como Rutas y Transporte en el mockup) */
+.explorer-layout {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.filter-panel {
+  background: var(--c-sand-soft);
+  border: 1px solid rgba(233, 197, 159, 0.6);
+  border-radius: 20px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 16px rgba(14, 20, 16, 0.05);
+}
+
+.filter-panel__title {
+  font-size: 1.2rem;
+  margin-bottom: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.filter-group {
+  padding-top: 1rem;
+  margin-top: 1rem;
+  border-top: 1px solid rgba(14, 20, 16, 0.08);
+}
+
+.filter-group:first-of-type {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: 0;
+}
+
+.filter-group h3 {
+  font-size: 0.92rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.65rem;
+  color: var(--c-forest);
+}
+
+.filter-check {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.93rem;
+  padding: 0.28rem 0;
+  cursor: pointer;
+  color: rgba(14, 20, 16, 0.85);
+}
+
+.filter-check input {
+  accent-color: var(--c-forest);
+  width: 16px;
+  height: 16px;
+}
+
+/* Barra de herramientas: búsqueda, ordenamiento dinámico y conteo */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+  background: var(--c-sand-soft);
+  padding: 0.9rem 1.2rem;
+  border-radius: 16px;
+  border: 1px solid rgba(233, 197, 159, 0.55);
+}
+
+.toolbar__search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 220px;
+  background: #fff;
+  border: 1px solid rgba(14, 20, 16, 0.14);
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+}
+
+.toolbar__search input {
+  border: 0;
+  outline: none;
+  width: 100%;
+  font: inherit;
+  background: transparent;
+}
+
+.toolbar__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.select-pill,
+.input-field {
+  padding: 0.55rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid rgba(14, 20, 16, 0.18);
+  background: #fff;
+  font: inherit;
+  color: var(--c-ink);
+}
+
+/* Grilla de tarjetas con foto superior (como en Rutas y Experiencias del mockup) */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 1.5rem;
+}
+
+.media-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--c-sand-soft);
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(233, 197, 159, 0.65);
+  box-shadow: 0 6px 20px rgba(14, 20, 16, 0.06);
+  transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+
+.media-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 30px rgba(14, 20, 16, 0.12);
+}
+
+.media-card__img-wrap {
+  position: relative;
+  height: 185px;
+  overflow: hidden;
+}
+
+.media-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s var(--ease);
+}
+
+.media-card:hover .media-card__img {
+  transform: scale(1.04);
+}
+
+.media-card__badge {
+  position: absolute;
+  top: 0.85rem;
+  left: 0.85rem;
+}
+
+.media-card__body {
+  padding: 1.25rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 0.55rem;
+}
+
+.media-card__title {
+  font-size: 1.22rem;
+}
+
+.media-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+  font-size: 0.88rem;
+  color: rgba(14, 20, 16, 0.72);
+}
+
+.media-card__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.media-card__meta .icon {
+  font-size: 1.05rem;
+  color: var(--c-forest);
+}
+
+.media-card__footer {
+  margin-top: auto;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(14, 20, 16, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Tablas de datos interactivas con ordenamiento por columna y paginado */
+.table-card {
+  background: #fff;
+  border-radius: 20px;
+  border: 1px solid rgba(233, 197, 159, 0.65);
+  box-shadow: 0 6px 20px rgba(14, 20, 16, 0.05);
+  overflow: hidden;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.data-table th,
+.data-table td {
+  padding: 0.9rem 1.1rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(14, 20, 16, 0.08);
+}
+
+.data-table th {
+  background: var(--c-sand-soft);
+  font-weight: 700;
+  color: var(--c-forest);
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  user-select: none;
+}
+
+.data-table th.is-sortable {
+  cursor: pointer;
+}
+
+.data-table th.is-sortable:hover {
+  color: var(--c-orange);
+}
+
+.data-table tbody tr:hover {
+  background: rgba(245, 236, 225, 0.45);
+}
+
+/* Paginador */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  background: var(--c-sand-soft);
+  font-size: 0.88rem;
+}
+
+.pagination__btns {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.page-btn {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 0.6rem;
+  border-radius: 10px;
+  border: 1px solid rgba(14, 20, 16, 0.16);
+  background: #fff;
+  font: 700 0.86rem var(--font);
+  cursor: pointer;
+}
+
+.page-btn.is-active {
+  background: var(--c-forest);
+  color: #fff;
+  border-color: var(--c-forest);
+}
+
+.page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Mapa interactivo de Hitos (como la tarjeta superior derecha del mockup) */
+.hitos-map-box {
+  position: relative;
+  height: 410px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: radial-gradient(circle at 45% 45%, #e6d7be 0%, #d4be9c 100%);
+  border: 1px solid rgba(233, 197, 159, 0.8);
+  box-shadow: 0 12px 32px rgba(14, 20, 16, 0.08);
+  margin-bottom: 1.75rem;
+}
+
+.hitos-map-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.map-controls {
+  position: absolute;
+  left: 1.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  z-index: 3;
+}
+
+.map-ctrl-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(14, 20, 16, 0.15);
+  background: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+}
+
+.map-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--c-forest);
+  border: 3px solid #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: transform 0.2s, background 0.2s;
+  z-index: 2;
+}
+
+.map-pin:hover,
+.map-pin.is-active {
+  background: var(--c-orange);
+  transform: translate(-50%, -50%) scale(1.28);
+  z-index: 4;
+}
+
+.map-floating-card {
+  position: absolute;
+  right: 1.5rem;
+  top: 1.5rem;
+  width: min(340px, calc(100% - 3rem));
+  background: var(--c-sand-soft);
+  border-radius: 18px;
+  padding: 1rem;
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 0.95rem;
+  box-shadow: 0 16px 36px rgba(14, 20, 16, 0.22);
+  border: 1px solid rgba(233, 197, 159, 0.8);
+  z-index: 5;
+}
+
+.map-floating-card img {
+  width: 88px;
+  height: 98px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+/* Barra horizontal de Categorías de Hitos (como en el mockup) */
+.cat-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 2rem;
+}
+
+.cat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1.1rem 0.8rem;
+  border-radius: 16px;
+  background: var(--c-sand-soft);
+  border: 1px solid rgba(233, 197, 159, 0.55);
+  cursor: pointer;
+  font: 700 0.92rem var(--font);
+  color: var(--c-ink);
+  transition: all 0.2s;
+}
+
+.cat-tile .icon {
+  font-size: 28px;
+  color: var(--c-forest);
+}
+
+.cat-tile.is-active,
+.cat-tile:hover {
+  background: var(--c-forest);
+  color: var(--c-sand-soft);
+  border-color: var(--c-forest);
+}
+
+.cat-tile.is-active .icon,
+.cat-tile:hover .icon {
+  color: var(--c-sand);
+}
+
+/* Pantallas divididas: Login, Registro y Reportar Incidencia del mockup */
+.split-card {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  background: var(--c-sand-soft);
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid rgba(233, 197, 159, 0.7);
+  box-shadow: 0 16px 40px rgba(14, 20, 16, 0.1);
+  min-height: 540px;
+}
+
+.split-card__media {
+  position: relative;
+  background: url('../assets/bg-hacienda-la-trinidad.jpg') center / cover no-repeat;
+  min-height: 300px;
+}
+
+.split-card__media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(14, 20, 16, 0.25), rgba(14, 20, 16, 0.65));
+}
+
+.split-card__content {
+  padding: 2.6rem 3rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1rem;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  margin-bottom: 1rem;
+}
+
+.form-field label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--c-forest);
+}
+
+.role-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+}
+
+.role-option-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid rgba(233, 197, 159, 0.85);
+  font: 700 1rem var(--font);
+  color: var(--c-ink);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.role-option-btn:hover,
+.role-option-btn.is-active {
+  border-color: var(--c-forest);
+  background: rgba(30, 51, 34, 0.06);
+}
+
+/* Mi Panel (Dashboard con sidebar verde bosque como en el mockup) */
+.dashboard-shell {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  background: var(--c-sand-soft);
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid rgba(233, 197, 159, 0.7);
+  box-shadow: 0 16px 40px rgba(14, 20, 16, 0.1);
+  min-height: 680px;
+}
+
+.dashboard-sidebar {
+  background: var(--c-forest);
+  color: var(--c-sand-soft);
+  padding: 2rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.dashboard-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid rgba(233, 197, 159, 0.2);
+}
+
+.dashboard-avatar {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--c-orange);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+  font-weight: 700;
+  border: 3px solid var(--c-sand);
+}
+
+.dashboard-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.dashboard-nav button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--c-sand);
+  font: 600 0.94rem var(--font);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.2s, color 0.2s;
+}
+
+.dashboard-nav button:hover,
+.dashboard-nav button.is-active {
+  background: rgba(233, 197, 159, 0.16);
+  color: #fff;
+}
+
+.dashboard-main {
+  padding: 2.2rem 2.5rem;
+}
+
+/* Tabs (Pestañas de Detalle de Ruta y Paneles) */
+.tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  border-bottom: 2px solid rgba(14, 20, 16, 0.1);
+  margin-bottom: 1.5rem;
+}
+
+.tab-btn {
+  padding: 0.75rem 1.25rem;
+  border: 0;
+  background: transparent;
+  font: 700 0.95rem var(--font);
+  color: rgba(14, 20, 16, 0.65);
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+}
+
+.tab-btn.is-active {
+  color: var(--c-forest);
+  border-bottom-color: var(--c-forest);
+}
+
+/* Tarjeta de credencial digital con QR simulado */
+.qr-ticket {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.25rem 1.5rem;
+  background: #fff;
+  border-radius: 18px;
+  border: 1px solid rgba(233, 197, 159, 0.8);
+}
+
+.qr-box {
+  width: 68px;
+  height: 68px;
+  border-radius: 10px;
+  background: repeating-linear-gradient(
+      45deg,
+      var(--c-ink) 0,
+      var(--c-ink) 6px,
+      #fff 6px,
+      #fff 12px
+    );
+  border: 3px solid var(--c-ink);
+  flex-shrink: 0;
+}
+
+@media (max-width: 920px) {
+  .explorer-layout,
+  .split-card,
+  .dashboard-shell {
+    grid-template-columns: 1fr;
+  }
+  .split-card__content,
+  .dashboard-main {
+    padding: 1.75rem 1.4rem;
+  }
+}

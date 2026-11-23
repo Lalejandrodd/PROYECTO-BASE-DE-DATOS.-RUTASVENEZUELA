@@ -14,6 +14,7 @@ Plataforma de rutas turísticas y culturales de Venezuela. Sistemas de Bases de 
 - `reports/`  Servidor jsreport y plantillas (`reports/data/`)
 - `database/` Scripts SQL numerados; cada uno indica su autor en el encabezado
 - `docs/`     Enunciado, ERE, restricciones y esquema relacional
+- `RESOURCES/` Guía maestra de contexto para IAs (`RESOURCES/README.md`), enunciado oficial, documentación de scripts SQL y diseño UI de referencia (`RESOURCES/diseno-ui-mockups.jpg`)
 
 ## Puesta en marcha
 1. Crear la BD: `psql -U postgres -f database/00_crear_bd.sql` (cambiar antes la contraseña del script)
