@@ -1,0 +1,90 @@
+.site-footer {
+  margin-top: 5rem;
+  padding: 4rem 0 2rem;
+  background: linear-gradient(180deg, var(--c-ink) 0%, var(--c-forest) 100%);
+  border-top: 2px solid var(--c-sand-12);
+  color: var(--c-sand);
+}
+
+.site-footer__grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1.2fr;
+  gap: 2.5rem;
+}
+
+.site-footer__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.2rem;
+}
+
+.site-footer__desc {
+  margin: 0;
+  font-size: .95rem;
+  opacity: .85;
+  max-width: 280px;
+}
+
+.site-footer h2 {
+  margin-bottom: 1rem;
+  font-size: 1.05rem;
+  color: var(--c-orange);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+.site-footer li + li {
+  margin-top: .6rem;
+}
+
+.site-footer nav a {
+  transition: color .2s;
+  opacity: .9;
+}
+
+.site-footer nav a:hover {
+  color: var(--c-orange);
+  opacity: 1;
+}
+
+.team-list {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+
+.team-name {
+  font-weight: 600;
+  color: var(--c-sand);
+}
+
+.site-footer__legal {
+  margin-top: 3.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--c-sand-12);
+}
+
+.site-footer__legal-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  opacity: .8;
+  font-size: .88rem;
+}
+
+@media (max-width: 900px) {
+  .site-footer__grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .site-footer__grid {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+}
