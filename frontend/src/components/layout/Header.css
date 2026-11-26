@@ -23,18 +23,18 @@
   border: none;
   pointer-events: auto;
   
-  /* Degradado de oscuro a transparente sin liquid glass para contraste limpio */
-  background: linear-gradient(180deg, rgba(14, 20, 16, 0.88) 0%, rgba(14, 20, 16, 0.45) 60%, rgba(14, 20, 16, 0) 100%);
+  /* Degradado de #141414 a transparente (neutro: no mancha de verde los fondos claros) */
+  background: linear-gradient(180deg, rgba(20, 20, 20, 0.88) 0%, rgba(20, 20, 20, 0.45) 60%, rgba(20, 20, 20, 0) 100%);
   transition: background .4s var(--ease), border-color .4s, box-shadow .4s;
 }
 
-/* Al hacer scroll (modo sticky): rectangular, sin borde, degradado de ink / verde casi negro a transparente */
+/* Al hacer scroll (modo sticky): rectangular, sin borde, degradado de #141414 a transparente */
 .is-scrolled .site-header__bar {
   background: linear-gradient(
     180deg,
-    rgba(10, 15, 12, 0.96) 0%,
-    rgba(14, 20, 16, 0.82) 45%,
-    rgba(14, 20, 16, 0.35) 80%,
+    rgba(20, 20, 20, 0.96) 0%,
+    rgba(20, 20, 20, 0.82) 45%,
+    rgba(20, 20, 20, 0.35) 80%,
     transparent 100%
   );
   border: none;
@@ -168,7 +168,7 @@
   min-width: 260px;
   padding: .75rem;
   border-radius: 20px;
-  background: rgba(14, 20, 16, 0.97);
+  background: rgba(20, 20, 20, 0.97);
   border: 1px solid rgba(233, 197, 159, 0.2);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
   opacity: 0;

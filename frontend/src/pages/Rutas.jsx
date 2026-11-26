@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
+import DataTable from '../components/common/DataTable';
 import { ESTADOS_MOCK, RUTAS_MOCK, EVALUACIONES_MOCK } from '../data/mockData';
 import '../styles/views.css';
 import bannerHatillo from '../assets/bg-casco-historico.jpg';
@@ -727,143 +728,114 @@ export default function Rutas() {
                 ))}
               </div>
             ) : (
-              /* Vista 2: Tabla interactiva con ordenamiento dinámico por columnas (W15) */
-              <div className="table-card">
-                <div className="table-scroll">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th
-                          className="is-sortable"
-                          onClick={() => cambiarOrden('nombre_ruta')}
-                        >
-                          Nombre de la ruta{' '}
-                          {sortBy === 'nombre_ruta'
-                            ? sortDir === 'asc'
-                              ? '▲'
-                              : '▼'
-                            : '↕'}
-                        </th>
-                        <th
-                          className="is-sortable"
-                          onClick={() => cambiarOrden('nombre_estado')}
-                        >
-                          Municipio · Estado de origen{' '}
-                          {sortBy === 'nombre_estado'
-                            ? sortDir === 'asc'
-                              ? '▲'
-                              : '▼'
-                            : '↕'}
-                        </th>
-                        <th>Tipo</th>
-                        <th
-                          className="is-sortable"
-                          onClick={() => cambiarOrden('duracion_estimada')}
-                        >
-                          Duración{' '}
-                          {sortBy === 'duracion_estimada'
-                            ? sortDir === 'asc'
-                              ? '▲'
-                              : '▼'
-                            : '↕'}
-                        </th>
-                        <th>Dificultad</th>
-                        <th
-                          className="is-sortable"
-                          onClick={() => cambiarOrden('calificacion')}
-                        >
-                          Calificación{' '}
-                          {sortBy === 'calificacion'
-                            ? sortDir === 'asc'
-                              ? '▲'
-                              : '▼'
-                            : '↕'}
-                        </th>
-                        <th>Acciones</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rutasPaginadas.map((ruta) => (
-                        <tr
-                          key={`${ruta.id_estado}-${ruta.id_municipio}-${ruta.id_ruta}`}
-                        >
-                          <td>
-                            <strong>{ruta.nombre_ruta}</strong>
-                          </td>
-                          <td>
-                            {ruta.nombre_municipio} · {ruta.nombre_estado}
-                          </td>
-                          <td>
-                            <span className="badge badge--ok">{ruta.tipo}</span>
-                          </td>
-                          <td>{ruta.duracion_estimada} min</td>
-                          <td>{ruta.nivel_dificultad}</td>
-                          <td>★ {ruta.calificacion}</td>
-                          <td>
-                            <button
-                              type="button"
-                              className="btn btn--outline btn--sm"
-                              onClick={() => {
-                                setRutaActiva(ruta);
-                                setTabDetalle('descripcion');
-                              }}
-                            >
-                              Abrir ficha
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              /* Vista 2: Tabla interactiva reutilizable (DataTable) con ordenamiento y paginado (W15) */
+              <DataTable
+                rows={rutasFiltradas}
+                rowKey={(r) => `${r.id_estado}-${r.id_municipio}-${r.id_ruta}`}
+                searchable={false}
+                pageSizes={[4, 8, 12]}
+                defaultPageSize={4}
+                initialSort={{ key: 'calificacion', dir: 'desc' }}
+                ariaLabel="Catálogo de rutas"
+                emptyText="No se encontraron rutas con los filtros seleccionados."
+                columns={[
+                  {
+                    key: 'nombre_ruta',
+                    label: 'Nombre de la ruta',
+                    render: (r) => <strong>{r.nombre_ruta}</strong>,
+                  },
+                  {
+                    key: 'nombre_estado',
+                    label: 'Municipio · Estado de origen',
+                    value: (r) => `${r.nombre_municipio} · ${r.nombre_estado}`,
+                  },
+                  {
+                    key: 'tipo',
+                    label: 'Tipo',
+                    render: (r) => <span className="badge badge--ok">{r.tipo}</span>,
+                  },
+                  {
+                    key: 'duracion_estimada',
+                    label: 'Duración',
+                    render: (r) => `${r.duracion_estimada} min`,
+                  },
+                  {
+                    key: 'nivel_dificultad',
+                    label: 'Dificultad',
+                  },
+                  {
+                    key: 'calificacion',
+                    label: 'Calificación',
+                    render: (r) => `★ ${r.calificacion}`,
+                  },
+                  {
+                    key: 'acciones',
+                    label: 'Acciones',
+                    sortable: false,
+                    searchable: false,
+                    render: (r) => (
+                      <button
+                        type="button"
+                        className="btn btn--outline btn--sm"
+                        onClick={() => {
+                          setRutaActiva(r);
+                          setTabDetalle('descripcion');
+                        }}
+                      >
+                        Abrir ficha
+                      </button>
+                    ),
+                  },
+                ]}
+              />
+            )}
+
+            {/* Paginado inferior solo para la vista de tarjetas (DataTable incluye su propio paginado) */}
+            {vistaModo === 'tarjetas' && (
+              <div
+                className="pagination"
+                style={{ marginTop: '1.25rem', borderRadius: '16px' }}
+              >
+                <span>
+                  Mostrando <strong>{rutasPaginadas.length}</strong> de{' '}
+                  <strong>{rutasFiltradas.length}</strong> rutas
+                </span>
+                <div className="pagination__btns">
+                  <button
+                    type="button"
+                    className="page-btn"
+                    disabled={pagina === 1}
+                    onClick={() => setPagina((p) => Math.max(1, p - 1))}
+                  >
+                    ‹
+                  </button>
+                  {Array.from({ length: totalPaginas }, (_, idx) => idx + 1).map(
+                    (num) => (
+                      <button
+                        key={num}
+                        type="button"
+                        className={`page-btn${
+                          pagina === num ? ' is-active' : ''
+                        }`}
+                        onClick={() => setPagina(num)}
+                      >
+                        {num}
+                      </button>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    className="page-btn"
+                    disabled={pagina === totalPaginas}
+                    onClick={() =>
+                      setPagina((p) => Math.min(totalPaginas, p + 1))
+                    }
+                  >
+                    ›
+                  </button>
                 </div>
               </div>
             )}
-
-            {/* Paginado inferior */}
-            <div
-              className="pagination"
-              style={{ marginTop: '1.25rem', borderRadius: '16px' }}
-            >
-              <span>
-                Mostrando <strong>{rutasPaginadas.length}</strong> de{' '}
-                <strong>{rutasFiltradas.length}</strong> rutas (clic en
-                encabezados de tabla o selector para ordenar)
-              </span>
-              <div className="pagination__btns">
-                <button
-                  type="button"
-                  className="page-btn"
-                  disabled={pagina === 1}
-                  onClick={() => setPagina((p) => Math.max(1, p - 1))}
-                >
-                  ‹
-                </button>
-                {Array.from({ length: totalPaginas }, (_, idx) => idx + 1).map(
-                  (num) => (
-                    <button
-                      key={num}
-                      type="button"
-                      className={`page-btn${
-                        pagina === num ? ' is-active' : ''
-                      }`}
-                      onClick={() => setPagina(num)}
-                    >
-                      {num}
-                    </button>
-                  )
-                )}
-                <button
-                  type="button"
-                  className="page-btn"
-                  disabled={pagina === totalPaginas}
-                  onClick={() =>
-                    setPagina((p) => Math.min(totalPaginas, p + 1))
-                  }
-                >
-                  ›
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       </div>
