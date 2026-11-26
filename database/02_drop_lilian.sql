@@ -1,5 +1,5 @@
--- 02_drop_lilian.sql | Autor: Lilian | Equipo 9 - RutasVenezuela (ERE V1.1)
--- Elimina las tablas R14-R25 (vias, paradas, comercios y experiencias).
+-- 02_drop_lilian.sql | Autor: Lilian
+-- Elimina las tablas vias, paradas, comercios y experiencias.
 SET client_encoding TO 'UTF8';
  
 BEGIN;

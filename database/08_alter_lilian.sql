@@ -1,5 +1,5 @@
--- 08_alter_lilian.sql | Autor: Lilian | Equipo 9 - RutasVenezuela (ERE V1.1)
--- Agrega la FK de R24 hacia GUIA (DIRIGE es (1,1)), pues GUIA se crea en 06.
+-- 08_alter_lilian.sql
+-- Agrega la FK de R24 hacia GUIA
 SET client_encoding TO 'UTF8';
 
 BEGIN;

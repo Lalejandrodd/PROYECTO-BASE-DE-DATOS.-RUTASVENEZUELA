@@ -1,5 +1,5 @@
--- 11_insert_lilian.sql | Autor: Lilian | Equipo 9 - RutasVenezuela (ERE V1.1)
--- Datos de prueba de R14-R25: vías, paradas, comercios y experiencias promocionales.
+-- 11_insert_lilian.sql | Autor: Lilian
+-- Datos de prueba de vías, paradas, comercios y experiencias promocionales.
 -- Los ids los genera la identidad; las FK se resuelven con JOIN por los nombres (claves candidatas).
 SET client_encoding TO 'UTF8';
  
