@@ -1,0 +1,714 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import Layout from '../components/layout/Layout';
+import DataTable from '../components/common/DataTable';
+import {
+  CATEGORIAS_HITO,
+  ESTADOS_MOCK,
+  HITOS_MOCK,
+  MUNICIPIOS_MOCK,
+  PARROQUIAS_MOCK,
+  RUTAS_MOCK,
+} from '../data/mockData';
+import '../styles/views.css';
+import bannerHitos from '../assets/bg-casco-historico-hatillo.jpg';
+
+const BADGE_ESTADO = {
+  disponible: 'badge--ok',
+  'en restauración': 'badge--warn',
+  'clausurado temporalmente': 'badge--danger',
+  'cerrado permanentemente': 'badge--dark',
+};
+
+/* ==========================================================================
+   Búsqueda de hitos: mismas reglas que el buscador de Territorio
+   - sin tildes ni mayúsculas
+   - todas las palabras deben aparecer (nombre, categoría, parroquia, municipio, estado)
+   - al menos una palabra debe estar en lo propio del hito (nombre o categoría)
+   - orden: empieza por lo escrito, luego lo contiene, luego el resto
+   ========================================================================== */
+const norm = (v) =>
+  String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+const ENTRADAS = HITOS_MOCK.map((h) => ({
+  hito: h,
+  textoNombre: norm(h.nombre_hito),
+  textoPropio: norm(`${h.nombre_hito} ${h.categorias.join(' ')}`),
+  textoCompleto: norm(
+    `${h.nombre_hito} ${h.categorias.join(' ')} ${h.nombre_parroquia} ${h.nombre_municipio} ${h.nombre_estado}`
+  ),
+}));
+
+const palabrasDe = (texto) => norm(texto).split(/\s+/).filter(Boolean);
+
+function buscarHitos(texto) {
+  const palabras = palabrasDe(texto);
+  if (palabras.length === 0) return [];
+  const consulta = palabras.join(' ');
+  const puntaje = (en) =>
+    en.textoNombre.startsWith(consulta) ? 0 : en.textoNombre.includes(consulta) ? 1 : 2;
+  return ENTRADAS.filter(
+    (en) =>
+      palabras.every((w) => en.textoCompleto.includes(w)) &&
+      palabras.some((w) => en.textoPropio.includes(w))
+  )
+    .sort(
+      (a, b) =>
+        puntaje(a) - puntaje(b) ||
+        a.hito.nombre_hito.localeCompare(b.hito.nombre_hito, 'es')
+    )
+    .map((en) => en.hito);
+}
+
+function Resaltado({ nombre, palabras }) {
+  const n = norm(nombre);
+  if (n.length !== nombre.length) return nombre;
+  for (const w of palabras) {
+    const i = n.indexOf(w);
+    if (i >= 0) {
+      return (
+        <>
+          {nombre.slice(0, i)}
+          <mark>{nombre.slice(i, i + w.length)}</mark>
+          {nombre.slice(i + w.length)}
+        </>
+      );
+    }
+  }
+  return nombre;
+}
+
+function BuscadorHitos({ texto, setTexto, resultados, onElegir }) {
+  const [abierto, setAbierto] = useState(false);
+  const [activo, setActivo] = useState(0);
+  const raiz = useRef(null);
+  const campo = useRef(null);
+  const palabras = useMemo(() => palabrasDe(texto).sort((a, b) => b.length - a.length), [texto]);
+  const lista = resultados.slice(0, 8);
+
+  useEffect(() => {
+    const fuera = (e) => raiz.current && !raiz.current.contains(e.target) && setAbierto(false);
+    document.addEventListener('mousedown', fuera);
+    return () => document.removeEventListener('mousedown', fuera);
+  }, []);
+  useEffect(() => setActivo(0), [texto]);
+
+  const elegir = (h) => {
+    onElegir(h);
+    setTexto('');
+    setAbierto(false);
+  };
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setAbierto(true);
+      setActivo((a) => Math.min(a + 1, Math.max(lista.length - 1, 0)));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActivo((a) => Math.max(a - 1, 0));
+    } else if (e.key === 'Enter' && abierto && lista[activo]) {
+      e.preventDefault();
+      elegir(lista[activo]);
+    } else if (e.key === 'Escape') {
+      if (abierto) setAbierto(false);
+      else setTexto('');
+    }
+  };
+  const mostrar = abierto && texto.trim().length > 0;
+
+  return (
+    <div className="territory-combo" ref={raiz}>
+      <label className="toolbar__search">
+        <span className="icon" aria-hidden="true">search</span>
+        <input
+          ref={campo}
+          type="text"
+          role="combobox"
+          aria-expanded={mostrar}
+          aria-controls="hitos-resultados"
+          aria-autocomplete="list"
+          aria-activedescendant={mostrar && lista.length ? `hito-op-${activo}` : undefined}
+          autoComplete="off"
+          value={texto}
+          onChange={(e) => {
+            setTexto(e.target.value);
+            setAbierto(true);
+          }}
+          onFocus={() => setAbierto(true)}
+          onKeyDown={onKeyDown}
+          placeholder="Buscar hito, categoría o parroquia (ej.: catedral Mérida)"
+          aria-label="Buscar hito"
+        />
+        {texto && (
+          <button
+            type="button"
+            className="territory-combo__clear"
+            aria-label="Borrar búsqueda"
+            onClick={() => {
+              setTexto('');
+              campo.current?.focus();
+            }}
+          >
+            <span className="icon" aria-hidden="true">close</span>
+          </button>
+        )}
+      </label>
+
+      {mostrar && (
+        <ul id="hitos-resultados" className="territory-results" role="listbox" aria-label="Resultados">
+          {lista.length === 0 ? (
+            <li className="territory-results__empty" role="presentation">
+              Sin coincidencias para «{texto.trim()}». Prueba con otra palabra o usa los filtros de territorio.
+            </li>
+          ) : (
+            lista.map((h, i) => (
+              <li key={h.id_hito} role="presentation">
+                <div
+                  id={`hito-op-${i}`}
+                  role="option"
+                  aria-selected={i === activo}
+                  className={`territory-results__option${i === activo ? ' is-active' : ''}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setActivo(i)}
+                  onClick={() => elegir(h)}
+                >
+                  <span className="icon territory-results__icon territory-results__icon--parroquia" aria-hidden="true">
+                    location_on
+                  </span>
+                  <span className="territory-results__text">
+                    <span className="territory-results__name">
+                      <Resaltado nombre={h.nombre_hito} palabras={palabras} />
+                    </span>
+                    <span className="territory-results__path">
+                      {h.nombre_parroquia} › {h.nombre_municipio} › {h.nombre_estado}
+                    </span>
+                  </span>
+                  <span className={`badge ${BADGE_ESTADO[h.estado_operativo_hito] || 'badge--ok'} territory-results__type`}>
+                    {h.estado_operativo_hito}
+                  </span>
+                </div>
+              </li>
+            ))
+          )}
+          {resultados.length > lista.length && (
+            <li className="territory-results__hint" role="presentation">
+              Hay {resultados.length - lista.length} más en el catálogo de abajo.
+            </li>
+          )}
+          <li className="territory-results__hint" role="presentation">
+            ↑ ↓ para moverte · Enter para abrir la ficha · Esc para cerrar
+          </li>
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export default function Hitos() {
+  const [categoriaActiva, setCategoriaActiva] = useState('todas');
+  const [idEstado, setIdEstado] = useState('');
+  const [idMunicipio, setIdMunicipio] = useState('');
+  const [idParroquia, setIdParroquia] = useState('');
+  const [estadoOperativo, setEstadoOperativo] = useState('todos');
+  const [busqueda, setBusqueda] = useState('');
+  const [vistaModo, setVistaModo] = useState('tarjetas'); // 'tarjetas' | 'tabla'
+  const [hitoActivo, setHitoActivo] = useState(null);
+
+  // Selectores en cascada Estado -> Municipio -> Parroquia (RF-16 / RF-20)
+  const municipiosDisponibles = useMemo(
+    () =>
+      idEstado
+        ? MUNICIPIOS_MOCK.filter((m) => m.id_estado === Number(idEstado))
+        : MUNICIPIOS_MOCK,
+    [idEstado]
+  );
+
+  const parroquiasDisponibles = useMemo(() => {
+    if (idMunicipio) {
+      return PARROQUIAS_MOCK.filter((p) => p.id_municipio === Number(idMunicipio));
+    }
+    if (idEstado) {
+      return PARROQUIAS_MOCK.filter((p) => p.id_estado === Number(idEstado));
+    }
+    return PARROQUIAS_MOCK;
+  }, [idEstado, idMunicipio]);
+
+  const coincidencias = useMemo(() => buscarHitos(busqueda), [busqueda]);
+
+  const hitosFiltrados = useMemo(() => {
+    const q = busqueda.trim();
+    const orden = new Map(coincidencias.map((h, i) => [h.id_hito, i]));
+    const lista = HITOS_MOCK.filter((h) => {
+      if (categoriaActiva !== 'todas' && !h.categorias.includes(categoriaActiva)) {
+        return false;
+      }
+      if (idEstado && h.id_estado !== Number(idEstado)) return false;
+      if (idMunicipio && h.id_municipio !== Number(idMunicipio)) return false;
+      if (idParroquia && h.id_parroquia !== Number(idParroquia)) return false;
+      if (estadoOperativo !== 'todos' && h.estado_operativo_hito !== estadoOperativo) {
+        return false;
+      }
+      if (q && !orden.has(h.id_hito)) return false;
+      return true;
+    });
+    return q ? lista.sort((a, b) => orden.get(a.id_hito) - orden.get(b.id_hito)) : lista;
+  }, [categoriaActiva, idEstado, idMunicipio, idParroquia, estadoOperativo, busqueda, coincidencias]);
+
+  // Rutas que incluyen el hito seleccionado (RV-01)
+  const rutasDelHito = useMemo(() => {
+    if (!hitoActivo) return [];
+    return RUTAS_MOCK.filter((r) =>
+      r.hitos?.some((h) => h.id_hito === hitoActivo.id_hito)
+    );
+  }, [hitoActivo]);
+
+  const limpiarFiltros = () => {
+    setCategoriaActiva('todas');
+    setIdEstado('');
+    setIdMunicipio('');
+    setIdParroquia('');
+    setEstadoOperativo('todos');
+    setBusqueda('');
+  };
+
+  return (
+    <Layout flush>
+      {/* Banner superior consistente con Rutas.jsx */}
+      <section
+        className="page-banner page-banner--full"
+        style={{ '--banner-img': `url(${bannerHitos})` }}
+      >
+        <div className="page-banner__inner wrap">
+          <div className="page-banner__content">
+            <h1 className="page-banner__title">Hitos Patrimoniales y AR</h1>
+            <p className="page-banner__sub">
+              Explora monumentos, plazas, museos y sitios naturales con su ubicación 3D, horarios y puntos de anclaje de realidad aumentada.
+            </p>
+          </div>
+        </div>
+        <svg
+          className="page-banner__wave"
+          viewBox="0 0 600 180"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M0,150 C140,40 280,170 430,85 C500,45 555,20 600,35"
+            stroke="#F06318"
+            strokeWidth="4"
+            strokeLinecap="round"
+            opacity="0.85"
+          />
+          <path
+            d="M60,175 C200,90 320,165 480,105 C535,85 575,65 600,72"
+            stroke="#1E3322"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            opacity="0.45"
+          />
+        </svg>
+      </section>
+
+      <div className="wrap">
+        {/* Barra horizontal de categorías (RF-20 / Mockup W10) */}
+        <div className="cat-strip" role="tablist" aria-label="Categorías de hitos">
+          {CATEGORIAS_HITO.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              role="tab"
+              aria-selected={categoriaActiva === cat.id}
+              className={`cat-tile${categoriaActiva === cat.id ? ' is-active' : ''}`}
+              onClick={() => setCategoriaActiva(cat.id)}
+            >
+              <span className="icon" aria-hidden="true">
+                {cat.icon.toLowerCase()}
+              </span>
+              <span>{cat.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Barra de herramientas y filtros en cascada */}
+        <div className="toolbar">
+          <BuscadorHitos
+            texto={busqueda}
+            setTexto={setBusqueda}
+            resultados={coincidencias}
+            onElegir={setHitoActivo}
+          />
+
+          <div className="toolbar__controls">
+            <select
+              className="select-pill"
+              aria-label="Filtrar por estado"
+              value={idEstado}
+              onChange={(e) => {
+                setIdEstado(e.target.value);
+                setIdMunicipio('');
+                setIdParroquia('');
+              }}
+            >
+              <option value="">Todos los estados</option>
+              {ESTADOS_MOCK.map((e) => (
+                <option key={e.id_estado} value={e.id_estado}>
+                  {e.nombre_estado}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="select-pill"
+              aria-label="Filtrar por municipio"
+              value={idMunicipio}
+              onChange={(e) => {
+                setIdMunicipio(e.target.value);
+                setIdParroquia('');
+              }}
+            >
+              <option value="">Todos los municipios</option>
+              {municipiosDisponibles.map((m) => (
+                <option key={m.id_municipio} value={m.id_municipio}>
+                  {m.nombre_municipio}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="select-pill"
+              aria-label="Filtrar por parroquia"
+              value={idParroquia}
+              onChange={(e) => setIdParroquia(e.target.value)}
+            >
+              <option value="">Todas las parroquias</option>
+              {parroquiasDisponibles.map((p) => (
+                <option key={p.id_parroquia} value={p.id_parroquia}>
+                  {p.nombre_parroquia}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="select-pill"
+              aria-label="Filtrar por estado operativo"
+              value={estadoOperativo}
+              onChange={(e) => setEstadoOperativo(e.target.value)}
+            >
+              <option value="todos">Cualquier estado</option>
+              <option value="disponible">Disponible</option>
+              <option value="en restauración">En restauración</option>
+              <option value="clausurado temporalmente">Clausurado temporalmente</option>
+              <option value="cerrado permanentemente">Cerrado permanentemente</option>
+            </select>
+
+            <button
+              type="button"
+              className={`btn btn--sm ${vistaModo === 'tarjetas' ? 'btn--forest' : 'btn--outline'}`}
+              onClick={() => setVistaModo('tarjetas')}
+            >
+              <span className="icon" style={{ fontSize: 18 }}>grid_view</span> Tarjetas
+            </button>
+            <button
+              type="button"
+              className={`btn btn--sm ${vistaModo === 'tabla' ? 'btn--forest' : 'btn--outline'}`}
+              onClick={() => setVistaModo('tabla')}
+            >
+              <span className="icon" style={{ fontSize: 18 }}>table_rows</span> Tabla
+            </button>
+          </div>
+        </div>
+
+        {/* Ficha Integral del Hito seleccionado (RV-01 / RF-20 / RF-25) */}
+        {hitoActivo && (
+          <section className="detail-panel" aria-labelledby="ficha-hito-titulo">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '1.25rem' }}>
+              <div>
+                <span className={`badge ${BADGE_ESTADO[hitoActivo.estado_operativo_hito] || 'badge--ok'}`}>
+                  {hitoActivo.estado_operativo_hito}
+                </span>
+                <h2 id="ficha-hito-titulo" style={{ fontSize: '1.8rem', marginTop: '0.5rem' }}>
+                  {hitoActivo.nombre_hito}
+                </h2>
+                <p style={{ margin: '0.25rem 0 0', opacity: 0.78 }}>
+                  {hitoActivo.nombre_parroquia} · {hitoActivo.nombre_municipio} · {hitoActivo.nombre_estado}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn--outline"
+                onClick={() => setHitoActivo(null)}
+              >
+                <span className="icon">close</span> Cerrar ficha
+              </button>
+            </div>
+
+            <div className="detail-panel__grid">
+              <div>
+                <img
+                  src={hitoActivo.imagen}
+                  alt={hitoActivo.nombre_hito}
+                  className="detail-panel__img"
+                />
+                <p style={{ marginTop: '1rem', lineHeight: 1.6 }}>
+                  {hitoActivo.descripcion}
+                </p>
+              </div>
+
+              <div>
+                <div className="kv-grid">
+                  <div className="kv-box">
+                    <small>Acceso (RH2)</small>
+                    <strong>
+                      {hitoActivo.es_libre_acceso
+                        ? 'Libre acceso'
+                        : `${hitoActivo.hora_apertura_hito} – ${hitoActivo.horario_cierre_hito}`}
+                    </strong>
+                  </div>
+                  <div className="kv-box">
+                    <small>Coordenadas (RD2)</small>
+                    <strong>
+                      {hitoActivo.latitud_hito}, {hitoActivo.longitud_hito}
+                    </strong>
+                  </div>
+                  <div className="kv-box">
+                    <small>Elevación</small>
+                    <strong>{hitoActivo.elevacion_hito} m s. n. m.</strong>
+                  </div>
+                  <div className="kv-box">
+                    <small>Valoración</small>
+                    <strong>
+                      ★ {hitoActivo.calificacion} ({hitoActivo.resenas} reseñas)
+                    </strong>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: '1.25rem' }}>
+                  <strong style={{ display: 'block', marginBottom: '0.5rem' }}>Categorías (RH1):</strong>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                    {hitoActivo.categorias.map((c) => (
+                      <span key={c} className="badge badge--ok">
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ marginTop: '1.25rem' }}>
+                  <strong style={{ display: 'block', marginBottom: '0.5rem' }}>
+                    Rutas que lo incluyen ({rutasDelHito.length}):
+                  </strong>
+                  {rutasDelHito.length === 0 ? (
+                    <p style={{ margin: 0, opacity: 0.7 }}>
+                      Aún no está incluido en rutas registradas.
+                    </p>
+                  ) : (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      {rutasDelHito.map((r) => (
+                        <Link
+                          key={r.id_ruta}
+                          to={`/rutas?q=${encodeURIComponent(r.nombre_ruta)}`}
+                          className="badge badge--dark"
+                        >
+                          {r.nombre_ruta}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Puntos de anclaje AR del hito (RF-25 / RD3) */}
+            <div style={{ marginTop: '2rem' }}>
+              <h3 style={{ fontSize: '1.2rem', marginBottom: '0.85rem' }}>
+                Puntos de Anclaje 3D / Realidad Aumentada ({hitoActivo.anclajes?.length || 0})
+              </h3>
+              <DataTable
+                rows={hitoActivo.anclajes || []}
+                rowKey="id_recurso_tridimensional"
+                searchable={false}
+                pageSizes={[5, 10]}
+                emptyText="Este hito no tiene puntos de anclaje AR registrados todavía."
+                ariaLabel="Puntos de anclaje del hito"
+                columns={[
+                  {
+                    key: 'id_recurso_tridimensional',
+                    label: 'Recurso 3D',
+                    render: (a) => <code>{a.id_recurso_tridimensional}</code>,
+                  },
+                  {
+                    key: 'latitud',
+                    label: 'Latitud / Longitud',
+                    value: (a) => `${a.latitud}, ${a.longitud}`,
+                  },
+                  {
+                    key: 'altitud',
+                    label: 'Altitud (m)',
+                  },
+                  {
+                    key: 'azimut',
+                    label: 'Azimut (°)',
+                  },
+                  {
+                    key: 'inclinacion',
+                    label: 'Inclinación (°)',
+                  },
+                  {
+                    key: 'rotacion',
+                    label: 'Rotación (°)',
+                  },
+                  {
+                    key: 'radio_activacion',
+                    label: 'Radio (m)',
+                  },
+                  {
+                    key: 'escala',
+                    label: 'Escala',
+                  },
+                ]}
+              />
+            </div>
+          </section>
+        )}
+
+        {/* Listado de Hitos */}
+        {hitosFiltrados.length === 0 ? (
+          <div className="detail-panel" style={{ textAlign: 'center' }}>
+            <p style={{ margin: '0 0 1rem' }}>
+              No hay hitos que coincidan con los filtros seleccionados.
+            </p>
+            <button type="button" className="btn" onClick={limpiarFiltros}>
+              Limpiar filtros
+            </button>
+          </div>
+        ) : vistaModo === 'tarjetas' ? (
+          <div className="cards-grid">
+            {hitosFiltrados.map((hito) => (
+              <article
+                key={`${hito.id_estado}-${hito.id_municipio}-${hito.id_parroquia}-${hito.id_hito}`}
+                className="media-card"
+              >
+                <div className="media-card__img-wrap">
+                  <img
+                    src={hito.imagen}
+                    alt={hito.nombre_hito}
+                    className="media-card__img"
+                  />
+                  <span
+                    className={`badge media-card__badge ${
+                      BADGE_ESTADO[hito.estado_operativo_hito] || 'badge--ok'
+                    }`}
+                  >
+                    {hito.estado_operativo_hito}
+                  </span>
+                </div>
+
+                <div className="media-card__body">
+                  <h3 className="media-card__title">{hito.nombre_hito}</h3>
+                  <div className="media-card__meta">
+                    <span>
+                      <span className="icon">location_on</span>
+                      {hito.nombre_parroquia}, {hito.nombre_estado}
+                    </span>
+                    <span>
+                      <span className="icon">schedule</span>
+                      {hito.es_libre_acceso
+                        ? 'Libre acceso'
+                        : `${hito.hora_apertura_hito} - ${hito.horario_cierre_hito}`}
+                    </span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: '0.9rem', opacity: 0.82 }}>
+                    {hito.descripcion}
+                  </p>
+                  <div className="media-card__footer">
+                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--c-forest)' }}>
+                      {hito.anclajes?.length || 0} anclajes AR
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn--outline"
+                      style={{ padding: '0.45rem 0.9rem', fontSize: '0.86rem' }}
+                      onClick={() => {
+                        setHitoActivo(hito);
+                        window.scrollTo({ top: 260, behavior: 'smooth' });
+                      }}
+                    >
+                      Ver ficha
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <DataTable
+            rows={hitosFiltrados}
+            rowKey={(h) => `${h.id_estado}-${h.id_municipio}-${h.id_parroquia}-${h.id_hito}`}
+            searchable={false}
+            pageSizes={[5, 10, 20]}
+            initialSort={{ key: 'nombre_hito', dir: 'asc' }}
+            ariaLabel="Catálogo de hitos"
+            columns={[
+              {
+                key: 'nombre_hito',
+                label: 'Hito',
+                render: (h) => <strong>{h.nombre_hito}</strong>,
+              },
+              {
+                key: 'territorio',
+                label: 'Parroquia · Municipio · Estado',
+                value: (h) => `${h.nombre_parroquia} · ${h.nombre_municipio} · ${h.nombre_estado}`,
+              },
+              {
+                key: 'categorias',
+                label: 'Categorías',
+                value: (h) => h.categorias.join(', '),
+              },
+              {
+                key: 'acceso',
+                label: 'Acceso',
+                value: (h) =>
+                  h.es_libre_acceso
+                    ? 'Libre acceso'
+                    : `${h.hora_apertura_hito} - ${h.horario_cierre_hito}`,
+              },
+              {
+                key: 'estado_operativo_hito',
+                label: 'Estado',
+                render: (h) => (
+                  <span className={`badge ${BADGE_ESTADO[h.estado_operativo_hito] || 'badge--ok'}`}>
+                    {h.estado_operativo_hito}
+                  </span>
+                ),
+              },
+              {
+                key: 'anclajes',
+                label: 'AR',
+                value: (h) => h.anclajes?.length || 0,
+                align: 'center',
+              },
+              {
+                key: 'acciones',
+                label: 'Acciones',
+                sortable: false,
+                render: (h) => (
+                  <button
+                    type="button"
+                    className="btn btn--outline"
+                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.82rem' }}
+                    onClick={() => {
+                      setHitoActivo(h);
+                      window.scrollTo({ top: 260, behavior: 'smooth' });
+                    }}
+                  >
+                    Ficha
+                  </button>
+                ),
+              },
+            ]}
+          />
+        )}
+      </div>
+    </Layout>
+  );
+}

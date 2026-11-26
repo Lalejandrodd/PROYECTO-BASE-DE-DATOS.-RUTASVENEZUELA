@@ -4,6 +4,7 @@ import './Header.css';
 
 export const NAV = [
   { to: '/', label: 'Inicio', icon: 'home' },
+  { to: '/territorio', label: 'Territorio', icon: 'map' },
   { to: '/rutas', label: 'Rutas', icon: 'route' },
   { to: '/hitos', label: 'Hitos', icon: 'location_on' },
   { to: '/transporte', label: 'Transporte', icon: 'directions_bus' },

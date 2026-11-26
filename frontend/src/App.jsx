@@ -2,6 +2,9 @@ import { Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import Home from './pages/Home';
 import Rutas from './pages/Rutas';
+import RutaNueva from './pages/RutaNueva';
+import Hitos from './pages/Hitos';
+import Territorio from './pages/Territorio';
 import Login from './pages/Login';
 import CrearCuenta from './pages/CrearCuenta';
 
@@ -10,7 +13,10 @@ export default function App() {
     <AuthProvider>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/territorio" element={<Territorio />} />
         <Route path="/rutas" element={<Rutas />} />
+        <Route path="/rutas/nueva" element={<RutaNueva />} />
+        <Route path="/hitos" element={<Hitos />} />
         <Route path="/iniciar-sesion" element={<Login />} />
         <Route path="/crear-cuenta" element={<CrearCuenta />} />
         <Route path="/registro" element={<CrearCuenta />} />
