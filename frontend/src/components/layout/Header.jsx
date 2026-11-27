@@ -7,6 +7,8 @@ export const NAV = [
   { to: '/territorio', label: 'Territorio', icon: 'map' },
   { to: '/rutas', label: 'Rutas', icon: 'route' },
   { to: '/hitos', label: 'Hitos', icon: 'location_on' },
+  { to: '/recorridos', label: 'Recorridos', icon: 'directions_walk' },
+  { to: '/reportes', label: 'Reportes', icon: 'assessment' },
   { to: '/transporte', label: 'Transporte', icon: 'directions_bus' },
   { to: '/experiencias', label: 'Experiencias', icon: 'local_activity' },
 ];
@@ -21,7 +23,7 @@ const leftIn = (el, root) => {
   return x;
 };
 
-export default function Header({ onSearch, profileTo = '/iniciar-sesion' }) {
+export default function Header({ profileTo = '/iniciar-sesion' }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const bar = useRef(null);
@@ -29,7 +31,13 @@ export default function Header({ onSearch, profileTo = '/iniciar-sesion' }) {
   const items = useRef([]);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onScroll = () => {
+      const isScrolled = window.scrollY > 24;
+      setScrolled(isScrolled);
+      if (!isScrolled && window.innerWidth > 900) {
+        setOpen(false);
+      }
+    };
     const onKey = (e) => e.key === 'Escape' && setOpen(false);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -90,9 +98,6 @@ export default function Header({ onSearch, profileTo = '/iniciar-sesion' }) {
         </nav>
 
         <div className="site-header__actions">
-          <button type="button" className="icon-btn" aria-label="Buscar" onClick={onSearch}>
-            <span className="icon">search</span>
-          </button>
           <Link to={profileTo} className="icon-btn" aria-label="Mi cuenta">
             <span className="icon">account_circle</span>
           </Link>

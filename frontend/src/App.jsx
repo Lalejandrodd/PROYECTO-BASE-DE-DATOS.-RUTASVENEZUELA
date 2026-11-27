@@ -4,6 +4,8 @@ import Home from './pages/Home';
 import Rutas from './pages/Rutas';
 import RutaNueva from './pages/RutaNueva';
 import Hitos from './pages/Hitos';
+import Recorridos from './pages/Recorridos';
+import Reportes from './pages/Reportes';
 import Territorio from './pages/Territorio';
 import Login from './pages/Login';
 import CrearCuenta from './pages/CrearCuenta';
@@ -17,6 +19,8 @@ export default function App() {
         <Route path="/rutas" element={<Rutas />} />
         <Route path="/rutas/nueva" element={<RutaNueva />} />
         <Route path="/hitos" element={<Hitos />} />
+        <Route path="/recorridos" element={<Recorridos />} />
+        <Route path="/reportes" element={<Reportes />} />
         <Route path="/iniciar-sesion" element={<Login />} />
         <Route path="/crear-cuenta" element={<CrearCuenta />} />
         <Route path="/registro" element={<CrearCuenta />} />
