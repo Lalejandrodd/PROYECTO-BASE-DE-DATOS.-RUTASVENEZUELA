@@ -445,10 +445,29 @@ export default function Hitos() {
             <div className="detail-panel__grid">
               <div>
                 <img
-                  src={hitoActivo.imagen}
+                  src={hitoActivo.imagen_url || hitoActivo.imagen}
                   alt={hitoActivo.nombre_hito}
                   className="detail-panel__img"
                 />
+                {(hitoActivo.imagen_autor || hitoActivo.imagen_licencia) && (
+                  <p style={{ marginTop: '0.45rem', fontSize: '0.78rem', opacity: 0.72 }}>
+                    Foto: {hitoActivo.imagen_autor || 'Wikimedia Commons'}
+                    {hitoActivo.imagen_licencia && ` · Licencia: ${hitoActivo.imagen_licencia}`}
+                    {hitoActivo.imagen_pagina && (
+                      <>
+                        {' · '}
+                        <a
+                          href={hitoActivo.imagen_pagina}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{ textDecoration: 'underline', color: 'var(--c-forest)' }}
+                        >
+                          Fuente
+                        </a>
+                      </>
+                    )}
+                  </p>
+                )}
                 <p style={{ marginTop: '1rem', lineHeight: 1.6 }}>
                   {hitoActivo.descripcion}
                 </p>
@@ -590,9 +609,10 @@ export default function Hitos() {
               >
                 <div className="media-card__img-wrap">
                   <img
-                    src={hito.imagen}
+                    src={hito.imagen_url || hito.imagen}
                     alt={hito.nombre_hito}
                     className="media-card__img"
+                    loading="lazy"
                   />
                   <span
                     className={`badge media-card__badge ${
