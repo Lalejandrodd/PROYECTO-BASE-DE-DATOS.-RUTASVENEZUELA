@@ -595,7 +595,7 @@ export default function Territorio() {
                 {hitosSeleccion.map((h) => (
                   <article key={`${h.id_estado}-${h.id_municipio}-${h.id_parroquia}-${h.id_hito}`} className="media-card">
                     <div className="media-card__img-wrap">
-                      <img src={h.imagen} alt={h.nombre_hito} className="media-card__img" />
+                      <img src={h.imagen_url || h.imagen} alt={h.nombre_hito} className="media-card__img" loading="lazy" />
                       <span className="badge badge--ok media-card__badge">{h.estado_operativo_hito}</span>
                     </div>
                     <div className="media-card__body">
