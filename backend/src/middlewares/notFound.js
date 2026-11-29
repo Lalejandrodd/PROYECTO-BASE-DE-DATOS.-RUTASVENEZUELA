@@ -1,3 +1,6 @@
 export function notFound(req, res) {
-  res.status(404).json({ error: `Ruta no encontrada: ${req.method} ${req.originalUrl}` });
+  res.status(404).json({
+    ok: false,
+    error: { code: 'RUTA_NO_ENCONTRADA', message: `Ruta no encontrada: ${req.method} ${req.originalUrl}` },
+  });
 }
