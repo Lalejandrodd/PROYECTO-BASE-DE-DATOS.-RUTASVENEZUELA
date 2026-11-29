@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
-import { ESTADOS_MOCK, HITOS_MOCK, MUNICIPIOS_MOCK, RUTAS_MOCK } from '../data/mockData';
+import LoadingOverlay from '../components/common/LoadingOverlay';
+import { api } from '../api/client';
+import { useApi } from '../hooks/useApi';
 import '../styles/views.css';
 import bannerRutas from '../assets/bg-casco-historico.jpg';
 
@@ -11,6 +13,17 @@ const NIVELES = ['bajo', 'medio', 'alto']; // RD4
 const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function RutaNueva() {
+  const navigate = useNavigate();
+  const { data: estadosData, cargando: c1 } = useApi('/territorio/estados');
+  const { data: municipiosData, cargando: c2 } = useApi('/territorio/municipios');
+  const { data: hitosData, cargando: c3 } = useApi('/hitos');
+  const { data: rutasData } = useApi('/rutas');
+
+  const estados = estadosData ?? [];
+  const municipiosAll = municipiosData ?? [];
+  const hitos = hitosData ?? [];
+  const rutas = rutasData ?? [];
+
   const [tipo, setTipo] = useState('fija'); // 'fija' (admin o guía) | 'dinamica' (visitante)
   const [nombre, setNombre] = useState('');
   const [idEstado, setIdEstado] = useState('');
@@ -23,22 +36,23 @@ export default function RutaNueva() {
   const [secuencia, setSecuencia] = useState([]); // hitos en orden: la posición + 1 es orden_recorrido
   const [busqueda, setBusqueda] = useState('');
   const [errores, setErrores] = useState([]);
-  const [payload, setPayload] = useState(null);
+  const [enviando, setEnviando] = useState(false);
+  const [guardada, setGuardada] = useState(null);
 
   const municipios = useMemo(
-    () => MUNICIPIOS_MOCK.filter((m) => m.id_estado === Number(idEstado)),
-    [idEstado]
+    () => municipiosAll.filter((m) => m.id_estado === Number(idEstado)),
+    [municipiosAll, idEstado]
   );
 
   const disponibles = useMemo(() => {
     const q = norm(busqueda);
-    const usados = new Set(secuencia.map((h) => h.id_hito));
-    return HITOS_MOCK.filter(
+    const usados = new Set(secuencia.map((h) => `${h.id_estado}-${h.id_municipio}-${h.id_parroquia}-${h.id_hito}`));
+    return hitos.filter(
       (h) =>
-        !usados.has(h.id_hito) &&
+        !usados.has(`${h.id_estado}-${h.id_municipio}-${h.id_parroquia}-${h.id_hito}`) &&
         norm(`${h.nombre_hito} ${h.nombre_parroquia} ${h.nombre_municipio} ${h.nombre_estado}`).includes(q)
     ).slice(0, 30);
-  }, [busqueda, secuencia]);
+  }, [hitos, busqueda, secuencia]);
 
   const agregar = (h) => setSecuencia((s) => [...s, h]);
   const quitar = (id) => setSecuencia((s) => s.filter((h) => h.id_hito !== id));
@@ -63,7 +77,7 @@ export default function RutaNueva() {
     if (primero && idMunicipio && (primero.id_estado !== Number(idEstado) || primero.id_municipio !== Number(idMunicipio))) {
       e.push('El hito de orden 1 debe estar en el municipio de origen (RR3).');
     }
-    if (idMunicipio && RUTAS_MOCK.some((r) => r.id_estado === Number(idEstado) && r.id_municipio === Number(idMunicipio) && norm(r.nombre_ruta) === norm(nombre.trim()))) {
+    if (idMunicipio && rutas.some((r) => r.id_estado === Number(idEstado) && r.id_municipio === Number(idMunicipio) && norm(r.nombre_ruta) === norm(nombre.trim()))) {
       e.push('Ya existe una ruta con ese nombre en el municipio de origen (RU9).');
     }
     if (tipo === 'fija' && !guiaCurador.trim()) e.push('Indica el guía curador de la ruta fija.');
@@ -71,13 +85,13 @@ export default function RutaNueva() {
     return e;
   };
 
-  const guardar = (ev) => {
+  const guardar = async (ev) => {
     ev.preventDefault();
     const e = validar();
     setErrores(e);
-    if (e.length) return setPayload(null);
-    // Cuerpo listo para POST /api/rutas cuando exista el endpoint
-    setPayload({
+    if (e.length) return setGuardada(null);
+
+    const body = {
       tipo,
       id_estado: Number(idEstado),
       id_municipio: Number(idMunicipio),
@@ -93,11 +107,23 @@ export default function RutaNueva() {
         id_parroquia: h.id_parroquia,
         id_hito: h.id_hito,
       })),
-    });
+    };
+
+    try {
+      setEnviando(true);
+      const res = await api('/rutas', { method: 'POST', body });
+      setGuardada(res);
+      setTimeout(() => navigate('/rutas'), 1200);
+    } catch (err) {
+      setErrores(err.detalles?.length ? err.detalles : [err.message]);
+    } finally {
+      setEnviando(false);
+    }
   };
 
   return (
     <Layout flush>
+      <LoadingOverlay visible={c1 || c2 || c3 || enviando} mensaje={enviando ? 'Guardando ruta...' : 'Cargando datos...'} />
       <section className="page-banner page-banner--full" style={{ '--banner-img': `url(${bannerRutas})` }}>
         <div className="page-banner__inner wrap">
           <div className="page-banner__content">
@@ -131,7 +157,7 @@ export default function RutaNueva() {
               <label htmlFor="rn-estado">Estado de origen</label>
               <select id="rn-estado" className="select-pill" value={idEstado} onChange={(e) => { setIdEstado(e.target.value); setIdMunicipio(''); }}>
                 <option value="">Elige un estado</option>
-                {ESTADOS_MOCK.map((s) => <option key={s.id_estado} value={s.id_estado}>{s.nombre_estado}</option>)}
+                {estados.map((s) => <option key={s.id_estado} value={s.id_estado}>{s.nombre_estado}</option>)}
               </select>
             </div>
             <div className="form-field">
@@ -231,10 +257,9 @@ export default function RutaNueva() {
             <ul>{errores.map((m) => <li key={m}>{m}</li>)}</ul>
           </div>
         )}
-        {payload && (
-          <div className="table-card" style={{ padding: '1.25rem', margin: '1.5rem 0' }} role="status">
-            <h2 className="filter-panel__title">Ruta lista para guardar</h2>
-            <pre style={{ overflowX: 'auto', margin: 0 }}>{JSON.stringify(payload, null, 2)}</pre>
+        {guardada && (
+          <div className="badge badge--ok" style={{ display: 'block', textTransform: 'none', margin: '1.5rem 0', padding: '1rem 1.25rem', borderRadius: 16 }} role="status">
+            Ruta "{guardada.nombre_ruta}" guardada correctamente en la base de datos. Redirigiendo...
           </div>
         )}
 

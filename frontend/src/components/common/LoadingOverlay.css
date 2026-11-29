@@ -1,0 +1,65 @@
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 20, 20, 0.75);
+  backdrop-filter: blur(4px);
+  animation: overlay-fade-in 0.3s ease both;
+}
+
+@keyframes overlay-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.loading-overlay__box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.loading-overlay__text {
+  font-family: 'Karla', var(--font);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(233, 197, 159, 0.7);
+}
+
+/* ─── Ciclista: un solo color ─── */
+.cyclist-svg {
+  color: #E9C59F;
+}
+
+.cyclist-svg * {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cyclist-svg .cyclist-soft {
+  stroke-width: 1.2;
+  opacity: 0.45;
+}
+
+.cyclist-far {
+  opacity: 0.5;
+}
+
+/* ─── Ruedas ─── */
+.cyclist-wheel {
+  animation: wheel-spin 1.2s linear infinite;
+}
+
+@keyframes wheel-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cyclist-wheel { animation-duration: 3s; }
+}

@@ -2,16 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import DataTable from '../components/common/DataTable';
-import {
-  CATEGORIAS_HITO,
-  ESTADOS_MOCK,
-  HITOS_MOCK,
-  MUNICIPIOS_MOCK,
-  PARROQUIAS_MOCK,
-  RUTAS_MOCK,
-} from '../data/mockData';
+import LoadingOverlay from '../components/common/LoadingOverlay';
+import { useApi } from '../hooks/useApi';
+import { useImageLoading } from '../hooks/useImageLoading';
+import { CATEGORIAS_HITO } from '../data/mockData';
 import '../styles/views.css';
-import bannerHitos from '../assets/bg-casco-historico-hatillo.jpg';
+import bannerHitos from '../assets/bg-teatro.jpg';
 
 const BADGE_ESTADO = {
   disponible: 'badge--ok',
@@ -30,24 +26,23 @@ const BADGE_ESTADO = {
 const norm = (v) =>
   String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-const ENTRADAS = HITOS_MOCK.map((h) => ({
-  hito: h,
-  textoNombre: norm(h.nombre_hito),
-  textoPropio: norm(`${h.nombre_hito} ${h.categorias.join(' ')}`),
-  textoCompleto: norm(
-    `${h.nombre_hito} ${h.categorias.join(' ')} ${h.nombre_parroquia} ${h.nombre_municipio} ${h.nombre_estado}`
-  ),
-}));
-
 const palabrasDe = (texto) => norm(texto).split(/\s+/).filter(Boolean);
 
-function buscarHitos(texto) {
+function buscarHitos(texto, hitosArr) {
+  const entradas = hitosArr.map((h) => ({
+    hito: h,
+    textoNombre: norm(h.nombre_hito),
+    textoPropio: norm(`${h.nombre_hito} ${(h.categorias || []).join(' ')}`),
+    textoCompleto: norm(
+      `${h.nombre_hito} ${(h.categorias || []).join(' ')} ${h.nombre_parroquia ?? ''} ${h.nombre_municipio ?? ''} ${h.nombre_estado ?? ''}`
+    ),
+  }));
   const palabras = palabrasDe(texto);
   if (palabras.length === 0) return [];
   const consulta = palabras.join(' ');
   const puntaje = (en) =>
     en.textoNombre.startsWith(consulta) ? 0 : en.textoNombre.includes(consulta) ? 1 : 2;
-  return ENTRADAS.filter(
+  return entradas.filter(
     (en) =>
       palabras.every((w) => en.textoCompleto.includes(w)) &&
       palabras.some((w) => en.textoPropio.includes(w))
@@ -205,62 +200,74 @@ function BuscadorHitos({ texto, setTexto, resultados, onElegir }) {
 }
 
 export default function Hitos() {
+  const { data: hitosData, cargando: c1 } = useApi('/hitos');
+  const { data: estadosData, cargando: c2 } = useApi('/territorio/estados');
+  const { data: municipiosData } = useApi('/territorio/municipios');
+  const { data: parroquiasData } = useApi('/territorio/parroquias');
+  const { data: rutasData } = useApi('/rutas');
+
+  const hitos = hitosData ?? [];
+  const estadosAll = estadosData ?? [];
+  const municipiosAll = municipiosData ?? [];
+  const parroquiasAll = parroquiasData ?? [];
+  const rutas = rutasData ?? [];
+
+  const cargandoImgs = useImageLoading(
+    useMemo(() => hitos.map((h) => h.imagen_url || h.imagen).filter(Boolean), [hitos])
+  );
+
   const [categoriaActiva, setCategoriaActiva] = useState('todas');
   const [idEstado, setIdEstado] = useState('');
   const [idMunicipio, setIdMunicipio] = useState('');
   const [idParroquia, setIdParroquia] = useState('');
   const [estadoOperativo, setEstadoOperativo] = useState('todos');
   const [busqueda, setBusqueda] = useState('');
-  const [vistaModo, setVistaModo] = useState('tarjetas'); // 'tarjetas' | 'tabla'
+  const [vistaModo, setVistaModo] = useState('tarjetas');
   const [hitoActivo, setHitoActivo] = useState(null);
 
-  // Selectores en cascada Estado -> Municipio -> Parroquia (RF-16 / RF-20)
   const municipiosDisponibles = useMemo(
     () =>
       idEstado
-        ? MUNICIPIOS_MOCK.filter((m) => m.id_estado === Number(idEstado))
-        : MUNICIPIOS_MOCK,
-    [idEstado]
+        ? municipiosAll.filter((m) => m.id_estado === Number(idEstado))
+        : municipiosAll,
+    [municipiosAll, idEstado]
   );
 
   const parroquiasDisponibles = useMemo(() => {
     if (idMunicipio) {
-      return PARROQUIAS_MOCK.filter((p) => p.id_municipio === Number(idMunicipio));
+      return parroquiasAll.filter((p) => p.id_municipio === Number(idMunicipio));
     }
     if (idEstado) {
-      return PARROQUIAS_MOCK.filter((p) => p.id_estado === Number(idEstado));
+      return parroquiasAll.filter((p) => p.id_estado === Number(idEstado));
     }
-    return PARROQUIAS_MOCK;
-  }, [idEstado, idMunicipio]);
+    return parroquiasAll;
+  }, [parroquiasAll, idEstado, idMunicipio]);
 
-  const coincidencias = useMemo(() => buscarHitos(busqueda), [busqueda]);
+  const coincidencias = useMemo(() => buscarHitos(busqueda, hitos), [busqueda, hitos]);
 
   const hitosFiltrados = useMemo(() => {
     const q = busqueda.trim();
-    const orden = new Map(coincidencias.map((h, i) => [h.id_hito, i]));
-    const lista = HITOS_MOCK.filter((h) => {
-      if (categoriaActiva !== 'todas' && !h.categorias.includes(categoriaActiva)) {
-        return false;
-      }
+    const hitoKey = (h) => `${h.id_estado}-${h.id_municipio}-${h.id_parroquia}-${h.id_hito}`;
+    const orden = new Map(coincidencias.map((h, i) => [hitoKey(h), i]));
+    const lista = hitos.filter((h) => {
+      const cats = h.categorias || [];
+      if (categoriaActiva !== 'todas' && !cats.includes(categoriaActiva)) return false;
       if (idEstado && h.id_estado !== Number(idEstado)) return false;
       if (idMunicipio && h.id_municipio !== Number(idMunicipio)) return false;
       if (idParroquia && h.id_parroquia !== Number(idParroquia)) return false;
-      if (estadoOperativo !== 'todos' && h.estado_operativo_hito !== estadoOperativo) {
-        return false;
-      }
-      if (q && !orden.has(h.id_hito)) return false;
+      if (estadoOperativo !== 'todos' && h.estado_operativo_hito !== estadoOperativo) return false;
+      if (q && !orden.has(hitoKey(h))) return false;
       return true;
     });
-    return q ? lista.sort((a, b) => orden.get(a.id_hito) - orden.get(b.id_hito)) : lista;
-  }, [categoriaActiva, idEstado, idMunicipio, idParroquia, estadoOperativo, busqueda, coincidencias]);
+    return q ? lista.sort((a, b) => (orden.get(hitoKey(a)) ?? 0) - (orden.get(hitoKey(b)) ?? 0)) : lista;
+  }, [hitos, categoriaActiva, idEstado, idMunicipio, idParroquia, estadoOperativo, busqueda, coincidencias]);
 
-  // Rutas que incluyen el hito seleccionado (RV-01)
   const rutasDelHito = useMemo(() => {
     if (!hitoActivo) return [];
-    return RUTAS_MOCK.filter((r) =>
-      r.hitos?.some((h) => h.id_hito === hitoActivo.id_hito)
+    return rutas.filter((r) =>
+      (r.hitos || []).some((h) => h.id_hito === hitoActivo.id_hito)
     );
-  }, [hitoActivo]);
+  }, [hitoActivo, rutas]);
 
   const limpiarFiltros = () => {
     setCategoriaActiva('todas');
@@ -273,6 +280,7 @@ export default function Hitos() {
 
   return (
     <Layout flush>
+      <LoadingOverlay visible={c1 || c2 || cargandoImgs} mensaje="Cargando hitos e imágenes..." />
       {/* Banner superior consistente con Rutas.jsx */}
       <section
         className="page-banner page-banner--full"
@@ -286,27 +294,6 @@ export default function Hitos() {
             </p>
           </div>
         </div>
-        <svg
-          className="page-banner__wave"
-          viewBox="0 0 600 180"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M0,150 C140,40 280,170 430,85 C500,45 555,20 600,35"
-            stroke="#F06318"
-            strokeWidth="4"
-            strokeLinecap="round"
-            opacity="0.85"
-          />
-          <path
-            d="M60,175 C200,90 320,165 480,105 C535,85 575,65 600,72"
-            stroke="#1E3322"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            opacity="0.45"
-          />
-        </svg>
       </section>
 
       <div className="wrap">
@@ -350,7 +337,7 @@ export default function Hitos() {
               }}
             >
               <option value="">Todos los estados</option>
-              {ESTADOS_MOCK.map((e) => (
+              {estadosAll.map((e) => (
                 <option key={e.id_estado} value={e.id_estado}>
                   {e.nombre_estado}
                 </option>

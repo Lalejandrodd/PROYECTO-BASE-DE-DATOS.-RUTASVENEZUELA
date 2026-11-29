@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
-import {
-  ESTADOS_MOCK,
-  HITOS_MOCK,
-  MUNICIPIOS_MOCK,
-  PARROQUIAS_MOCK,
-} from '../data/mockData';
+import LoadingOverlay from '../components/common/LoadingOverlay';
+import { useApi } from '../hooks/useApi';
 import '../styles/views.css';
-import bannerTerritorio from '../assets/bg-hacienda-la-trinidad.jpg';
+import bannerTerritorio from '../assets/bg-guacamayas.jpg';
 
 /* ==========================================================================
    Utilidades e índices (se calculan una sola vez al cargar el módulo)
@@ -29,21 +25,11 @@ const porNombre = (campo) => (a, b) =>
 const claveMun = (m) => `${m.id_estado}:${m.id_municipio}`;
 const clavePar = (p) => `${p.id_estado}:${p.id_municipio}:${p.id_parroquia}`;
 
-const ESTADO_POR_ID = new Map(ESTADOS_MOCK.map((e) => [e.id_estado, e]));
-const MUNICIPIO_POR_CLAVE = new Map(MUNICIPIOS_MOCK.map((m) => [claveMun(m), m]));
-const ESTADOS_ORDENADOS = [...ESTADOS_MOCK].sort(porNombre('nombre_estado'));
-
 const cuenta = (items, claveDe) => {
   const mapa = new Map();
   items.forEach((it) => mapa.set(claveDe(it), (mapa.get(claveDe(it)) || 0) + 1));
   return mapa;
 };
-const MUNICIPIOS_POR_ESTADO = cuenta(MUNICIPIOS_MOCK, (m) => m.id_estado);
-const PARROQUIAS_POR_MUNICIPIO = cuenta(PARROQUIAS_MOCK, (p) => `${p.id_estado}:${p.id_municipio}`);
-const HITOS_POR_PARROQUIA = cuenta(HITOS_MOCK, (h) => `${h.id_estado}:${h.id_municipio}:${h.id_parroquia}`);
-
-const nombreMunicipioDe = (p) => MUNICIPIO_POR_CLAVE.get(`${p.id_estado}:${p.id_municipio}`)?.nombre_municipio ?? '';
-const nombreEstadoDe = (e) => ESTADO_POR_ID.get(e)?.nombre_estado ?? '';
 
 /* ==========================================================================
    Entradas del buscador: cada estado, municipio y parroquia es un resultado
@@ -56,56 +42,14 @@ const TIPOS = [
 ];
 const TIPO_INFO = Object.fromEntries(TIPOS.map((t) => [t.tipo, t]));
 
-const ENTRADAS = [
-  ...ESTADOS_MOCK.map((e) => ({
-    tipo: 'estado',
-    clave: `e:${e.id_estado}`,
-    nombre: e.nombre_estado,
-    ruta: [],
-    detalle: `${MUNICIPIOS_POR_ESTADO.get(e.id_estado) || 0} municipios`,
-    estado: e,
-    municipio: null,
-    parroquia: null,
-  })),
-  ...MUNICIPIOS_MOCK.map((m) => ({
-    tipo: 'municipio',
-    clave: `m:${claveMun(m)}`,
-    nombre: m.nombre_municipio,
-    ruta: [m.nombre_estado],
-    detalle: `${PARROQUIAS_POR_MUNICIPIO.get(claveMun(m)) || 0} parroquias`,
-    estado: ESTADO_POR_ID.get(m.id_estado),
-    municipio: m,
-    parroquia: null,
-  })),
-  ...PARROQUIAS_MOCK.map((p) => ({
-    tipo: 'parroquia',
-    clave: `p:${clavePar(p)}`,
-    nombre: p.nombre_parroquia,
-    ruta: [nombreEstadoDe(p.id_estado), nombreMunicipioDe(p)],
-    detalle: `${HITOS_POR_PARROQUIA.get(clavePar(p)) || 0} hitos`,
-    estado: ESTADO_POR_ID.get(p.id_estado),
-    municipio: MUNICIPIO_POR_CLAVE.get(`${p.id_estado}:${p.id_municipio}`),
-    parroquia: p,
-  })),
-].map((en) => ({
-  ...en,
-  textoNombre: norm(en.nombre),
-  textoCompleto: norm(`${en.nombre} ${en.ruta.join(' ')}`),
-}));
-
-/**
- * Busca por nombre y también por ubicación: "sucre zulia" encuentra el municipio Sucre de Zulia
- * y "altagracia sucre" la parroquia Altagracia que está en Sucre. Al menos una palabra debe estar
- * en el nombre propio, así "miranda" no devuelve todo lo que hay dentro de Miranda.
- */
-function buscar(texto) {
+function buscar(texto, entradas) {
   const palabras = norm(texto).split(/\s+/).filter(Boolean);
   if (palabras.length === 0) return [];
   const consulta = palabras.join(' ');
   const puntaje = (en) =>
     en.textoNombre.startsWith(consulta) ? 0 : en.textoNombre.includes(consulta) ? 1 : 2;
 
-  const coincidencias = ENTRADAS.filter(
+  const coincidencias = entradas.filter(
     (en) =>
       palabras.every((w) => en.textoCompleto.includes(w)) &&
       palabras.some((w) => en.textoNombre.includes(w))
@@ -145,14 +89,14 @@ function Resaltado({ nombre, palabras }) {
 /* ==========================================================================
    Buscador con resultados contextuales (lupa)
    ========================================================================== */
-function BuscadorTerritorial({ onElegir }) {
+function BuscadorTerritorial({ onElegir, entradas }) {
   const [texto, setTexto] = useState('');
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState(0);
   const raiz = useRef(null);
   const campo = useRef(null);
 
-  const resultados = useMemo(() => buscar(texto), [texto]);
+  const resultados = useMemo(() => buscar(texto, entradas), [texto, entradas]);
   const palabras = useMemo(
     () => norm(texto).split(/\s+/).filter(Boolean).sort((a, b) => b.length - a.length),
     [texto]
@@ -286,6 +230,67 @@ function BuscadorTerritorial({ onElegir }) {
    Pantalla
    ========================================================================== */
 export default function Territorio() {
+  const { data: estadosData, cargando: c1 } = useApi('/territorio/estados');
+  const { data: municipiosData, cargando: c2 } = useApi('/territorio/municipios');
+  const { data: parroquiasData, cargando: c3 } = useApi('/territorio/parroquias');
+  const { data: hitosData, cargando: c4 } = useApi('/hitos');
+
+  const estados = estadosData ?? [];
+  const municipios = municipiosData ?? [];
+  const parroquias = parroquiasData ?? [];
+  const hitos = hitosData ?? [];
+
+  const ESTADO_POR_ID = useMemo(() => new Map(estados.map((e) => [e.id_estado, e])), [estados]);
+  const MUNICIPIO_POR_CLAVE = useMemo(() => new Map(municipios.map((m) => [claveMun(m), m])), [municipios]);
+  const ESTADOS_ORDENADOS = useMemo(() => [...estados].sort(porNombre('nombre_estado')), [estados]);
+  const MUNICIPIOS_POR_ESTADO = useMemo(() => cuenta(municipios, (m) => m.id_estado), [municipios]);
+  const PARROQUIAS_POR_MUNICIPIO = useMemo(() => cuenta(parroquias, (p) => `${p.id_estado}:${p.id_municipio}`), [parroquias]);
+  const HITOS_POR_PARROQUIA = useMemo(() => cuenta(hitos, (h) => `${h.id_estado}:${h.id_municipio}:${h.id_parroquia}`), [hitos]);
+
+  const nombreMunicipioDe = (p) => MUNICIPIO_POR_CLAVE.get(`${p.id_estado}:${p.id_municipio}`)?.nombre_municipio ?? '';
+  const nombreEstadoDe = (e) => ESTADO_POR_ID.get(e)?.nombre_estado ?? '';
+
+  const entradas = useMemo(
+    () =>
+      [
+        ...estados.map((e) => ({
+          tipo: 'estado',
+          clave: `e:${e.id_estado}`,
+          nombre: e.nombre_estado,
+          ruta: [],
+          detalle: `${MUNICIPIOS_POR_ESTADO.get(e.id_estado) || 0} municipios`,
+          estado: e,
+          municipio: null,
+          parroquia: null,
+        })),
+        ...municipios.map((m) => ({
+          tipo: 'municipio',
+          clave: `m:${claveMun(m)}`,
+          nombre: m.nombre_municipio,
+          ruta: [m.nombre_estado],
+          detalle: `${PARROQUIAS_POR_MUNICIPIO.get(claveMun(m)) || 0} parroquias`,
+          estado: ESTADO_POR_ID.get(m.id_estado),
+          municipio: m,
+          parroquia: null,
+        })),
+        ...parroquias.map((p) => ({
+          tipo: 'parroquia',
+          clave: `p:${clavePar(p)}`,
+          nombre: p.nombre_parroquia,
+          ruta: [nombreEstadoDe(p.id_estado), nombreMunicipioDe(p)],
+          detalle: `${HITOS_POR_PARROQUIA.get(clavePar(p)) || 0} hitos`,
+          estado: ESTADO_POR_ID.get(p.id_estado),
+          municipio: MUNICIPIO_POR_CLAVE.get(`${p.id_estado}:${p.id_municipio}`),
+          parroquia: p,
+        })),
+      ].map((en) => ({
+        ...en,
+        textoNombre: norm(en.nombre),
+        textoCompleto: norm(`${en.nombre} ${en.ruta.join(' ')}`),
+      })),
+    [estados, municipios, parroquias, ESTADO_POR_ID, MUNICIPIO_POR_CLAVE, MUNICIPIOS_POR_ESTADO, PARROQUIAS_POR_MUNICIPIO, HITOS_POR_PARROQUIA]
+  );
+
   const [estadoSel, setEstadoSel] = useState(null);
   const [municipioSel, setMunicipioSel] = useState(null);
   const [parroquiaSel, setParroquiaSel] = useState(null);
@@ -345,15 +350,15 @@ export default function Territorio() {
      del estado (o del país). Cuando la lista mezcla padres distintos, cada ítem muestra su ubicación. */
   const municipiosVisibles = useMemo(() => {
     const base = estadoSel
-      ? MUNICIPIOS_MOCK.filter((m) => m.id_estado === estadoSel.id_estado)
-      : MUNICIPIOS_MOCK;
+      ? municipios.filter((m) => m.id_estado === estadoSel.id_estado)
+      : municipios;
     return [...base].sort(
       (a, b) => porNombre('nombre_municipio')(a, b) || porNombre('nombre_estado')(a, b)
     );
-  }, [estadoSel]);
+  }, [municipios, estadoSel]);
 
   const parroquiasVisibles = useMemo(() => {
-    let base = PARROQUIAS_MOCK;
+    let base = parroquias;
     if (municipioSel) {
       base = base.filter(
         (p) => p.id_estado === municipioSel.id_estado && p.id_municipio === municipioSel.id_municipio
@@ -366,7 +371,7 @@ export default function Territorio() {
         porNombre('nombre_parroquia')(a, b) ||
         nombreMunicipioDe(a).localeCompare(nombreMunicipioDe(b), 'es')
     );
-  }, [estadoSel, municipioSel]);
+  }, [parroquias, estadoSel, municipioSel, MUNICIPIO_POR_CLAVE]);
 
   const contextoParroquia = (p) => {
     if (municipioSel) return null;
@@ -381,13 +386,13 @@ export default function Territorio() {
 
   const hitosSeleccion = useMemo(
     () =>
-      HITOS_MOCK.filter(
+      hitos.filter(
         (h) =>
           (!estadoSel || h.id_estado === estadoSel.id_estado) &&
           (!municipioSel || h.id_municipio === municipioSel.id_municipio) &&
           (!parroquiaSel || h.id_parroquia === parroquiaSel.id_parroquia)
       ),
-    [estadoSel, municipioSel, parroquiaSel]
+    [hitos, estadoSel, municipioSel, parroquiaSel]
   );
 
   const rutaSeleccion = [estadoSel?.nombre_estado, municipioSel?.nombre_municipio, parroquiaSel?.nombre_parroquia]
@@ -396,6 +401,7 @@ export default function Territorio() {
 
   return (
     <Layout flush>
+      <LoadingOverlay visible={c1 || c2 || c3 || c4} mensaje="Cargando territorio..." />
       {/* Banner de borde a borde, igual que el de Rutas */}
       <section
         className="page-banner page-banner--full"
@@ -412,23 +418,15 @@ export default function Territorio() {
             </p>
           </div>
         </div>
-        <svg className="page-banner__wave" viewBox="0 0 360 110" fill="none" aria-hidden="true">
-          <path
-            d="M10 85 C 75 15, 145 15, 200 75 C 250 120, 300 40, 355 55"
-            stroke="#F06318"
-            strokeWidth="8"
-            strokeLinecap="round"
-          />
-        </svg>
       </section>
 
       <div className="wrap">
         {/* Búsqueda con ruta completa en cada resultado (RF-16) */}
         <div className="toolbar">
-          <BuscadorTerritorial onElegir={elegirResultado} />
+          <BuscadorTerritorial onElegir={elegirResultado} entradas={entradas} />
           <div className="toolbar__controls">
             <span className="badge badge--ok">
-              {ESTADOS_MOCK.length} estados · {MUNICIPIOS_MOCK.length} municipios · {PARROQUIAS_MOCK.length} parroquias
+              {estados.length} estados · {municipios.length} municipios · {parroquias.length} parroquias
             </span>
           </div>
         </div>

@@ -29,6 +29,10 @@
 }
 
 .page-banner__title {
+  font-family: 'Karla Bold', 'Karla', var(--font);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
   font-size: clamp(2rem, 3.8vw, 2.75rem);
   color: var(--c-ink);
   margin-bottom: 0.45rem;

@@ -9,7 +9,7 @@ import { useApi } from '../hooks/useApi';
 import { qs } from '../api/client';
 import { dominios } from '../api/transporte';
 import '../styles/views.css';
-import banner from '../assets/bg-camineria.jpg';
+import banner from '../assets/bg-maracaibo.jpg';
 
 const ICONO_MODALIDAD = { metro: 'subway', 'autobús urbano': 'directions_bus', embarcadero: 'directions_boat', teleférico: 'gondola_lift' };
 const BADGE_VIA = { abierta: 'badge--ok', 'cierre parcial': 'badge--warn', 'cierre total': 'badge--danger' };

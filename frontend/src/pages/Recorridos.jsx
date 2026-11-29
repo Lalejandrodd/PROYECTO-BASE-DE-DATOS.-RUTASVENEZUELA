@@ -2,11 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import DataTable from '../components/common/DataTable';
-import {
-  RUTAS_MOCK,
-  HITOS_MOCK,
-  RECORRIDOS_MOCK,
-} from '../data/mockData';
+import LoadingOverlay from '../components/common/LoadingOverlay';
+import { api } from '../api/client';
+import { useApi } from '../hooks/useApi';
 import '../styles/views.css';
 import bannerRecorridos from '../assets/bg-casco-historico.jpg';
 
@@ -53,13 +51,13 @@ const norm = (v) =>
 /* ==========================================================================
    Componente: Iniciar recorrido (W46)
    ========================================================================== */
-function IniciarRecorrido({ onIniciar }) {
+function IniciarRecorrido({ onIniciar, rutas }) {
   const [idRuta, setIdRuta] = useState('');
   const [error, setError] = useState('');
 
   const iniciar = () => {
     if (!idRuta) return setError('Selecciona una ruta para comenzar el recorrido.');
-    const ruta = RUTAS_MOCK.find((r) => r.id_ruta === Number(idRuta));
+    const ruta = rutas.find((r) => `${r.id_estado}-${r.id_municipio}-${r.id_ruta}` === idRuta);
     if (!ruta) return setError('La ruta seleccionada no existe.');
     setError('');
 
@@ -78,10 +76,10 @@ function IniciarRecorrido({ onIniciar }) {
       finaliza_a_las: null,
       estado_recorrido: 'en curso',
       visitante: 'Usuario actual (demo)',
-      hitos: (ruta.itinerario || []).map((it) => ({
+      hitos: (ruta.hitos || []).map((it) => ({
         orden_recorrido: it.orden_recorrido,
         nombre_hito: it.nombre_hito,
-        parroquia: it.parroquia,
+        parroquia: it.nombre_parroquia ?? '',
         fecha_hora_visita: null,
       })),
     };
@@ -110,8 +108,8 @@ function IniciarRecorrido({ onIniciar }) {
             onChange={(e) => setIdRuta(e.target.value)}
           >
             <option value="">Elige una ruta…</option>
-            {RUTAS_MOCK.map((r) => (
-              <option key={r.id_ruta} value={r.id_ruta}>
+            {rutas.map((r) => (
+              <option key={`${r.id_estado}-${r.id_municipio}-${r.id_ruta}`} value={`${r.id_estado}-${r.id_municipio}-${r.id_ruta}`}>
                 {r.nombre_ruta} — {r.nombre_estado} ({r.tipo})
               </option>
             ))}
@@ -291,15 +289,57 @@ function FichaRecorrido({ rec, onMarcarHito, onFinalizar, onAbandonar, onCerrar 
    Página principal: Bitácora de Recorridos
    ========================================================================== */
 export default function Recorridos() {
-  const [recorridos, setRecorridos] = useState(() => [...RECORRIDOS_MOCK]);
+  const { data: recorridosData, cargando: c1 } = useApi('/recorridos');
+  const { data: rutasData, cargando: c2 } = useApi('/rutas');
+
+  const rutas = rutasData ?? [];
+  const [recorridos, setRecorridos] = useState([]);
+  const [initialized, setInitialized] = useState(false);
   const [recActivo, setRecActivo] = useState(null);
   const [filtroEstado, setFiltroEstado] = useState('todos');
   const [busqueda, setBusqueda] = useState('');
 
+  // Merge API data once loaded
+  useEffect(() => {
+    if (recorridosData && !initialized) {
+      const normalized = recorridosData.map((r) => ({
+        ...r,
+        comienza_a_las: r.comienza_a_las ?? r.fecha_hora_inicio,
+        finaliza_a_las: r.finaliza_a_las ?? r.fecha_hora_fin,
+        visitante: r.visitante ?? r.nombre_visitante ?? 'Visitante',
+        hitos: (r.hitos || []).map((h) => ({
+          ...h,
+          parroquia: h.parroquia ?? h.nombre_parroquia ?? '',
+          fecha_hora_visita: r.fecha_hora_fin ? r.fecha_hora_fin : h.fecha_hora_visita ?? null,
+        })),
+      }));
+      setRecorridos(normalized);
+      setInitialized(true);
+    }
+  }, [recorridosData, initialized]);
+
   /* ---- acciones ---- */
-  const iniciarRecorrido = (nuevo) => {
-    setRecorridos((prev) => [nuevo, ...prev]);
-    setRecActivo(nuevo);
+  const iniciarRecorrido = async (nuevo) => {
+    try {
+      const creado = await api('/recorridos/iniciar', {
+        method: 'POST',
+        body: {
+          id_estado: nuevo.id_estado,
+          id_municipio: nuevo.id_municipio,
+          id_ruta: nuevo.id_ruta,
+        },
+      });
+      const conId = {
+        ...nuevo,
+        id_recorrido: `${creado.id_visitante}-${creado.id_estado}-${creado.id_municipio}-${creado.id_ruta}-${new Date(creado.fecha_hora_inicio).getTime()}`,
+        comienza_a_las: creado.fecha_hora_inicio,
+      };
+      setRecorridos((prev) => [conId, ...prev]);
+      setRecActivo(conId);
+    } catch {
+      setRecorridos((prev) => [nuevo, ...prev]);
+      setRecActivo(nuevo);
+    }
   };
 
   const marcarHito = (idRec, orden) => {
@@ -329,7 +369,12 @@ export default function Recorridos() {
     });
   };
 
-  const finalizarRecorrido = (idRec) => {
+  const finalizarRecorrido = async (idRec) => {
+    try {
+      await api(`/recorridos/${idRec}/finalizar`, { method: 'PUT' });
+    } catch {
+      // fallback local si aún no existe en BD
+    }
     const ahora = new Date().toISOString();
     setRecorridos((prev) =>
       prev.map((r) =>
@@ -374,6 +419,7 @@ export default function Recorridos() {
 
   return (
     <Layout flush>
+      <LoadingOverlay visible={c1 || c2} mensaje="Cargando recorridos..." />
       {/* Banner */}
       <section
         className="page-banner page-banner--full"
@@ -388,27 +434,6 @@ export default function Recorridos() {
             </p>
           </div>
         </div>
-        <svg
-          className="page-banner__wave"
-          viewBox="0 0 600 180"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M0,150 C140,40 280,170 430,85 C500,45 555,20 600,35"
-            stroke="#F06318"
-            strokeWidth="4"
-            strokeLinecap="round"
-            opacity="0.85"
-          />
-          <path
-            d="M60,175 C200,90 320,165 480,105 C535,85 575,65 600,72"
-            stroke="#1E3322"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            opacity="0.45"
-          />
-        </svg>
       </section>
 
       <div className="wrap">
@@ -435,7 +460,7 @@ export default function Recorridos() {
         </div>
 
         {/* Panel iniciar recorrido */}
-        <IniciarRecorrido onIniciar={iniciarRecorrido} />
+        <IniciarRecorrido onIniciar={iniciarRecorrido} rutas={rutas} />
 
         {/* Ficha de recorrido seleccionado */}
         {recActivo && (

@@ -2,15 +2,21 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import DataTable from '../components/common/DataTable';
-import { ESTADOS_MOCK, RUTAS_MOCK, EVALUACIONES_MOCK } from '../data/mockData';
+import LoadingOverlay from '../components/common/LoadingOverlay';
+import { useApi } from '../hooks/useApi';
 import '../styles/views.css';
 import bannerHatillo from '../assets/bg-casco-historico.jpg';
 
 export default function Rutas() {
+  const { data: rutasData, cargando: c1 } = useApi('/rutas');
+  const { data: estadosData, cargando: c2 } = useApi('/territorio/estados');
+
+  const RUTAS_ALL = rutasData ?? [];
+  const ESTADOS_ALL = estadosData ?? [];
+
   const [searchParams] = useSearchParams();
   const initialQuery = searchParams.get('q') ?? '';
 
-  // Filtros laterales y barra de búsqueda avanzada (RF-45 / RV-02)
   const [busqueda, setBusqueda] = useState(initialQuery);
   const [estadosSeleccionados, setEstadosSeleccionados] = useState([]);
   const [duracionFiltro, setDuracionFiltro] = useState('todas');
@@ -48,7 +54,7 @@ export default function Rutas() {
 
   const rutasFiltradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    return RUTAS_MOCK.filter((r) => {
+    return RUTAS_ALL.filter((r) => {
       const matchQuery =
         !q ||
         r.nombre_ruta.toLowerCase().includes(q) ||
@@ -121,12 +127,11 @@ export default function Rutas() {
 
   // Vista Detalle de Ruta (inspirada en la tarjeta "Ruta del Orinoco" del mockup)
   if (rutaActiva) {
-    const resenasRuta = EVALUACIONES_MOCK.filter(
-      (ev) => ev.objeto === rutaActiva.nombre_ruta
-    );
+    const resenasRuta = [];
 
     return (
       <Layout>
+        <LoadingOverlay visible={c1 || c2} mensaje="Cargando rutas..." />
         <div className="wrap">
           <div style={{ marginBottom: '1.2rem' }}>
             <button
@@ -165,7 +170,7 @@ export default function Rutas() {
                 </span>
               </div>
 
-              <h1 style={{ fontSize: '2.1rem', marginBottom: '.5rem' }}>
+              <h1 className="page-banner__title" style={{ fontSize: '2.1rem', marginBottom: '.5rem' }}>
                 {rutaActiva.nombre_ruta}
               </h1>
 
@@ -436,6 +441,7 @@ export default function Rutas() {
 
   return (
     <Layout flush>
+      <LoadingOverlay visible={c1 || c2} mensaje="Cargando rutas..." />
       {/* Banner de borde a borde con la imagen del casco histórico de El Hatillo */}
       <section
         className="page-banner page-banner--full"
@@ -452,19 +458,6 @@ export default function Rutas() {
             </p>
           </div>
         </div>
-        <svg
-          className="page-banner__wave"
-          viewBox="0 0 360 110"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M10 85 C 75 15, 145 15, 200 75 C 250 120, 300 40, 355 55"
-            stroke="#E9C59F"
-            strokeWidth="10"
-            strokeLinecap="round"
-          />
-        </svg>
       </section>
 
       <div className="wrap">
@@ -492,7 +485,7 @@ export default function Rutas() {
 
             <div className="filter-group">
               <h3>Estado de origen</h3>
-              {ESTADOS_MOCK.map((est) => (
+              {ESTADOS_ALL.map((est) => (
                 <label key={est.id_estado} className="filter-check">
                   <input
                     type="checkbox"

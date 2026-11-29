@@ -65,7 +65,7 @@ export default function ExperienciaNueva() {
     <Layout>
       <ProtectedRoute allowedRoles={['comercio_aliado', 'guia', 'administrador']}>
         <div className="wrap" style={{ paddingBlock: '2rem', maxWidth: 900 }}>
-          <h1 style={{ marginBottom: '1rem' }}>Nueva experiencia promocional</h1>
+          <h1 className="page-banner__title" style={{ marginBottom: '1rem' }}>Nueva experiencia promocional</h1>
           <form className="filter-panel" onSubmit={enviar} noValidate>
             <ErroresFormulario error={error} />
             <CampoTexto label="Título" name="titulo_exper_promo" value={f.titulo_exper_promo} onChange={cambiar} required maxLength={150} />

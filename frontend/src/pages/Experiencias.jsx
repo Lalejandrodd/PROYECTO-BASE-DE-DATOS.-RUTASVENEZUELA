@@ -9,7 +9,7 @@ import '../styles/views.css';
 import banner from '../assets/bg-playa.jpg';
 import foto1 from '../assets/bg-casco-historico.jpg';
 import foto2 from '../assets/bg-hacienda-la-trinidad.jpg';
-import foto3 from '../assets/bg-camineria.jpg';
+import foto3 from '../assets/bg-maracaibo.jpg';
 import foto4 from '../assets/bg-casco-historico-hatillo.jpg';
 
 // La tabla no guarda imagen: se alterna una foto decorativa por experiencia.

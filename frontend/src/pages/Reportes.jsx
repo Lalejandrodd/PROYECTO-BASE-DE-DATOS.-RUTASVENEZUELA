@@ -1,16 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import DataTable from '../components/common/DataTable';
-import {
-  ESTADOS_MOCK,
-  HITOS_MOCK,
-  RUTAS_MOCK,
-  RECORRIDOS_MOCK,
-  PARADAS_MOCK,
-  EXPERIENCIAS_MOCK,
-  EVALUACIONES_MOCK,
-  REPORTES_CATALOGO,
-} from '../data/mockData';
+import LoadingOverlay from '../components/common/LoadingOverlay';
+import { useApi } from '../hooks/useApi';
+import { REPORTES_CATALOGO } from '../data/mockData';
 import '../styles/views.css';
 import bannerReportes from '../assets/bg-hacienda-la-trinidad.jpg';
 
@@ -37,14 +31,40 @@ const haversine3D = (lat1, lng1, alt1, lat2, lng2, alt2) => {
 };
 
 export default function Reportes() {
-  const [codigoActivo, setCodigoActivo] = useState('RV-01');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const codigoUrl = searchParams.get('codigo');
+  const [codigoActivo, setCodigoActivo] = useState(
+    REPORTES_VISITANTE.some((r) => r.codigo === codigoUrl) ? codigoUrl : 'RV-01'
+  );
+
+  useEffect(() => {
+    if (codigoUrl && REPORTES_VISITANTE.some((r) => r.codigo === codigoUrl)) {
+      setCodigoActivo(codigoUrl);
+    }
+  }, [codigoUrl]);
+
+  const { data: estadosData, cargando: c1 } = useApi('/territorio/estados');
+  const { data: hitosData, cargando: c2 } = useApi('/hitos');
+  const { data: rutasData, cargando: c3 } = useApi('/rutas');
+  const { data: recorridosData, cargando: c4 } = useApi('/recorridos');
+  const { data: anclajesData } = useApi('/puntos-anclaje');
+  const { data: experienciasData } = useApi('/experiencias');
+  const { data: paradasData } = useApi('/paradas');
+
+  const estados = estadosData ?? [];
+  const hitos = hitosData ?? [];
+  const rutas = rutasData ?? [];
+  const recorridos = recorridosData ?? [];
+  const anclajes = anclajesData ?? [];
+  const experiencias = experienciasData ?? [];
+  const paradas = paradasData ?? [];
 
   // Parámetros compartidos para los 9 reportes
-  const [idHito, setIdHito] = useState(String(HITOS_MOCK[1]?.id_hito || 2));
+  const [idHito, setIdHito] = useState('');
   const [idEstado, setIdEstado] = useState('');
   const [categoria, setCategoria] = useState('');
-  const [idRuta, setIdRuta] = useState(String(RUTAS_MOCK[0]?.id_ruta || 1));
-  const [idRecorrido, setIdRecorrido] = useState(String(RECORRIDOS_MOCK[0]?.id_recorrido || 1001));
+  const [idRuta, setIdRuta] = useState('');
+  const [idRecorrido, setIdRecorrido] = useState('');
 
   // Parámetros RV-05 (AR)
   const [latVisitante, setLatVisitante] = useState('10.50610');
@@ -57,48 +77,45 @@ export default function Reportes() {
   const [dificultadPref, setDificultadPref] = useState('bajo');
 
   const hitoSel = useMemo(
-    () => HITOS_MOCK.find((h) => h.id_hito === Number(idHito)) || HITOS_MOCK[0],
-    [idHito]
+    () => hitos.find((h) => String(h.id_hito) === String(idHito)) || hitos[0],
+    [hitos, idHito]
   );
 
   const rutaSel = useMemo(
-    () => RUTAS_MOCK.find((r) => r.id_ruta === Number(idRuta)) || RUTAS_MOCK[0],
-    [idRuta]
+    () => rutas.find((r) => String(r.id_ruta) === String(idRuta)) || rutas[0],
+    [rutas, idRuta]
   );
 
   const recSel = useMemo(
-    () => RECORRIDOS_MOCK.find((r) => r.id_recorrido === Number(idRecorrido)) || RECORRIDOS_MOCK[0],
-    [idRecorrido]
+    () => recorridos.find((r) => String(r.id_recorrido) === String(idRecorrido)) || recorridos.find((r) => r.estado_recorrido === 'completado') || recorridos[0],
+    [recorridos, idRecorrido]
   );
 
-  // Cálculo RV-05 local (misma fórmula 3D que el backend)
+  // Cálculo RV-05 (misma fórmula 3D que el backend usando puntos de anclaje reales)
   const anclajesCercanos = useMemo(() => {
     const lat = parseFloat(latVisitante);
     const lng = parseFloat(lngVisitante);
     const alt = parseFloat(altVisitante) || 0;
     if (isNaN(lat) || isNaN(lng)) return [];
     const resultados = [];
-    for (const h of HITOS_MOCK) {
-      for (const a of h.anclajes || []) {
-        const dist = haversine3D(lat, lng, alt, a.latitud, a.longitud, a.altitud);
-        if (dist <= a.radio_activacion) {
-          resultados.push({
-            ...a,
-            nombre_hito: h.nombre_hito,
-            distancia_m: Number(dist.toFixed(2)),
-          });
-        }
+    for (const a of anclajes) {
+      const dist = haversine3D(lat, lng, alt, Number(a.latitud), Number(a.longitud), Number(a.altitud));
+      if (dist <= Number(a.radio_activacion)) {
+        resultados.push({
+          ...a,
+          distancia_m: Number(dist.toFixed(2)),
+        });
       }
     }
     return resultados.sort((a, b) => a.distancia_m - b.distancia_m);
-  }, [latVisitante, lngVisitante, altVisitante]);
+  }, [anclajes, latVisitante, lngVisitante, altVisitante]);
 
-  // Cálculo RV-08 local (misma fórmula de scoring que el backend)
+  // Cálculo RV-08 (misma fórmula de scoring que el backend usando rutas e hitos reales)
   const recomendaciones = useMemo(() => {
-    return RUTAS_MOCK.map((r) => {
+    return rutas.map((r) => {
       let score = 0;
-      const hitosDeRuta = HITOS_MOCK.filter((h) =>
-        r.itinerario?.some((it) => it.nombre_hito === h.nombre_hito)
+      const hitosDeRuta = hitos.filter((h) =>
+        (r.hitos || []).some((it) => it.nombre_hito === h.nombre_hito)
       );
       const cats = new Set(hitosDeRuta.flatMap((h) => h.categorias || []));
       for (const interes of intereses) {
@@ -108,7 +125,7 @@ export default function Reportes() {
       if (duracionMax && r.duracion_estimada <= Number(duracionMax)) score += 1;
       return { ...r, score };
     }).sort((a, b) => b.score - a.score);
-  }, [intereses, duracionMax, dificultadPref]);
+  }, [rutas, hitos, intereses, duracionMax, dificultadPref]);
 
   const toggleInteres = (cat) =>
     setIntereses((prev) =>
@@ -119,18 +136,19 @@ export default function Reportes() {
 
   const descargarReporteApi = () => {
     const slug = codigoActivo.toLowerCase().replace('-', '');
-    let qs = '';
-    if (codigoActivo === 'RV-01') qs = `?id_estado=${hitoSel.id_estado}&id_municipio=${hitoSel.id_municipio}&id_parroquia=${hitoSel.id_parroquia}&id_hito=${hitoSel.id_hito}`;
-    if (codigoActivo === 'RV-02') qs = `?id_estado=${idEstado}&categoria=${encodeURIComponent(categoria)}`;
-    if (codigoActivo === 'RV-03' || codigoActivo === 'RV-04' || codigoActivo === 'RV-06') qs = `?id_estado=${rutaSel.id_estado}&id_municipio=${rutaSel.id_municipio}&id_ruta=${rutaSel.id_ruta}`;
-    if (codigoActivo === 'RV-05') qs = `?lat=${latVisitante}&lng=${lngVisitante}&alt=${altVisitante}`;
-    if (codigoActivo === 'RV-08') qs = `?intereses=${encodeURIComponent(intereses.join(','))}&duracion_max=${duracionMax}&dificultad=${dificultadPref}`;
-    if (codigoActivo === 'RV-09') qs = `?id_recorrido=${recSel.id_recorrido}`;
-    window.open(`http://localhost:3000/api/reportes/${slug}${qs}`, '_blank', 'noopener');
+    let url = `/api/reportes/${slug}`;
+    if (codigoActivo === 'RV-01' && hitoSel) url += `?id_estado=${hitoSel.id_estado}&id_municipio=${hitoSel.id_municipio}&id_parroquia=${hitoSel.id_parroquia}&id_hito=${hitoSel.id_hito}`;
+    if (codigoActivo === 'RV-02') url += `?id_estado=${idEstado}&categoria=${encodeURIComponent(categoria)}`;
+    if ((codigoActivo === 'RV-03' || codigoActivo === 'RV-04' || codigoActivo === 'RV-06') && rutaSel) url += `?id_estado=${rutaSel.id_estado}&id_municipio=${rutaSel.id_municipio}&id_ruta=${rutaSel.id_ruta}`;
+    if (codigoActivo === 'RV-05') url = `/api/puntos-anclaje/cercanos?lat=${latVisitante}&lng=${lngVisitante}&alt=${altVisitante}`;
+    if (codigoActivo === 'RV-08') url = `/api/recomendador?intereses=${encodeURIComponent(intereses.join(','))}&duracion_max=${duracionMax}&dificultad=${dificultadPref}`;
+    if (codigoActivo === 'RV-09' && recSel) url += `?id_visitante=${recSel.id_visitante}&id_estado=${recSel.id_estado}&id_municipio=${recSel.id_municipio}&id_ruta=${recSel.id_ruta}&fecha_hora_inicio=${encodeURIComponent(recSel.fecha_hora_inicio)}`;
+    window.open(url, '_blank', 'noopener');
   };
 
   return (
     <Layout flush>
+      <LoadingOverlay visible={c1 || c2 || c3 || c4} mensaje="Cargando reportes..." />
       <section
         className="page-banner page-banner--full"
         style={{ '--banner-img': `url(${bannerReportes})` }}
@@ -144,10 +162,6 @@ export default function Reportes() {
             </p>
           </div>
         </div>
-        <svg className="page-banner__wave" viewBox="0 0 600 180" fill="none" aria-hidden="true">
-          <path d="M0,150 C140,40 280,170 430,85 C500,45 555,20 600,35" stroke="#F06318" strokeWidth="4" strokeLinecap="round" opacity="0.85" />
-          <path d="M60,175 C200,90 320,165 480,105 C535,85 575,65 600,72" stroke="#1E3322" strokeWidth="2.5" strokeLinecap="round" opacity="0.45" />
-        </svg>
       </section>
 
       <div className="wrap">
@@ -193,19 +207,21 @@ export default function Reportes() {
                   <div className="form-field">
                     <label htmlFor="rv01-hito">Seleccionar hito</label>
                     <select id="rv01-hito" className="select-pill" value={idHito} onChange={(e) => setIdHito(e.target.value)}>
-                      {HITOS_MOCK.map((h) => (
-                        <option key={h.id_hito} value={h.id_hito}>
+                      {hitos.map((h) => (
+                        <option key={`${h.id_estado}-${h.id_municipio}-${h.id_parroquia}-${h.id_hito}`} value={h.id_hito}>
                           {h.nombre_hito} ({h.nombre_estado})
                         </option>
                       ))}
                     </select>
                   </div>
-                  <div className="kv-grid" style={{ marginBottom: '1rem' }}>
-                    <div className="kv-box"><small>Ubicación</small><strong>{hitoSel.nombre_parroquia} · {hitoSel.nombre_estado}</strong></div>
-                    <div className="kv-box"><small>Estado</small><strong>{hitoSel.estado_operativo_hito}</strong></div>
-                    <div className="kv-box"><small>Anclajes AR</small><strong>{hitoSel.anclajes?.length || 0}</strong></div>
-                    <div className="kv-box"><small>Valoración</small><strong>★ {hitoSel.calificacion}</strong></div>
-                  </div>
+                  {hitoSel && (
+                    <div className="kv-grid" style={{ marginBottom: '1rem' }}>
+                      <div className="kv-box"><small>Ubicación</small><strong>{hitoSel.nombre_parroquia} · {hitoSel.nombre_estado}</strong></div>
+                      <div className="kv-box"><small>Estado</small><strong>{hitoSel.estado_operativo_hito}</strong></div>
+                      <div className="kv-box"><small>Anclajes AR</small><strong>{hitoSel.anclajes_count ?? hitoSel.anclajes?.length ?? 0}</strong></div>
+                      <div className="kv-box"><small>Acceso</small><strong>{hitoSel.es_libre_acceso ? 'Libre' : `${hitoSel.hora_apertura_hito} – ${hitoSel.horario_cierre_hito}`}</strong></div>
+                    </div>
+                  )}
                 </>
               )}
 
@@ -216,7 +232,7 @@ export default function Reportes() {
                       <label htmlFor="rv02-est">Estado</label>
                       <select id="rv02-est" className="select-pill" value={idEstado} onChange={(e) => setIdEstado(e.target.value)}>
                         <option value="">Todos</option>
-                        {ESTADOS_MOCK.map((e) => <option key={e.id_estado} value={e.id_estado}>{e.nombre_estado}</option>)}
+                        {estados.map((e) => <option key={e.id_estado} value={e.id_estado}>{e.nombre_estado}</option>)}
                       </select>
                     </div>
                     <div className="form-field">
@@ -231,8 +247,8 @@ export default function Reportes() {
                     </div>
                   </div>
                   <DataTable
-                    rows={RUTAS_MOCK.filter((r) => !idEstado || r.id_estado === Number(idEstado))}
-                    rowKey="id_ruta"
+                    rows={rutas.filter((r) => !idEstado || r.id_estado === Number(idEstado))}
+                    rowKey={(r) => `${r.id_estado}-${r.id_municipio}-${r.id_ruta}`}
                     searchable={false}
                     pageSizes={[5, 10]}
                     columns={[
@@ -251,29 +267,26 @@ export default function Reportes() {
                   <div className="form-field">
                     <label htmlFor="rv-ruta">Seleccionar ruta</label>
                     <select id="rv-ruta" className="select-pill" value={idRuta} onChange={(e) => setIdRuta(e.target.value)}>
-                      {RUTAS_MOCK.map((r) => (
-                        <option key={r.id_ruta} value={r.id_ruta}>{r.nombre_ruta} ({r.tipo})</option>
+                      {rutas.map((r) => (
+                        <option key={`${r.id_estado}-${r.id_municipio}-${r.id_ruta}`} value={r.id_ruta}>{r.nombre_ruta} ({r.tipo})</option>
                       ))}
                     </select>
                   </div>
                   {codigoActivo === 'RV-03' && (
                     <DataTable
-                      rows={rutaSel.itinerario || []}
+                      rows={rutaSel?.hitos || []}
                       rowKey="orden_recorrido"
                       searchable={false}
                       pageSizes={[5, 10]}
                       columns={[
                         { key: 'orden_recorrido', label: '#' },
                         { key: 'nombre_hito', label: 'Hito' },
-                        { key: 'parroquia', label: 'Parroquia' },
-                        { key: 'duracion_parada', label: 'ETA / Estancia' },
-                        { key: 'acceso', label: 'Horario' },
                       ]}
                     />
                   )}
                   {codigoActivo === 'RV-04' && (
                     <DataTable
-                      rows={EVALUACIONES_MOCK.filter((e) => e.objeto === rutaSel.nombre_ruta)}
+                      rows={[]}
                       rowKey="codigo_resena"
                       searchable={false}
                       pageSizes={[5, 10]}
@@ -288,7 +301,7 @@ export default function Reportes() {
                   )}
                   {codigoActivo === 'RV-06' && (
                     <DataTable
-                      rows={PARADAS_MOCK.filter((p) => p.nombre_estado === rutaSel.nombre_estado)}
+                      rows={paradas.filter((p) => !rutaSel || p.nombre_estado === rutaSel.nombre_estado)}
                       rowKey="codigo_oficial"
                       searchable={false}
                       pageSizes={[5, 10]}
@@ -337,7 +350,7 @@ export default function Reportes() {
 
               {codigoActivo === 'RV-07' && (
                 <DataTable
-                  rows={EXPERIENCIAS_MOCK}
+                  rows={experiencias}
                   rowKey="id_exper_promo"
                   searchable={false}
                   pageSizes={[5, 10]}
@@ -395,23 +408,25 @@ export default function Reportes() {
                   <div className="form-field">
                     <label htmlFor="rv09-rec">Recorrido culminado</label>
                     <select id="rv09-rec" className="select-pill" value={idRecorrido} onChange={(e) => setIdRecorrido(e.target.value)}>
-                      {RECORRIDOS_MOCK.filter((r) => r.estado_recorrido === 'completado').map((r) => (
+                      {recorridos.filter((r) => r.estado_recorrido === 'completado').map((r) => (
                         <option key={r.id_recorrido} value={r.id_recorrido}>
-                          #{r.id_recorrido} — {r.nombre_ruta} ({r.visitante})
+                          #{r.codigo_display || r.id_recorrido} — {r.nombre_ruta} ({r.nombre_visitante})
                         </option>
                       ))}
                     </select>
                   </div>
-                  <div className="qr-ticket">
-                    <div>
-                      <span className="badge badge--ok">Pasaporte Turístico Certificado</span>
-                      <h3 style={{ margin: '0.5rem 0 0.25rem' }}>{recSel.nombre_ruta}</h3>
-                      <p style={{ margin: 0, opacity: 0.78 }}>
-                        Visitante: <strong>{recSel.visitante}</strong> · {recSel.hitos.length} hitos completados
-                      </p>
+                  {recSel && (
+                    <div className="qr-ticket">
+                      <div>
+                        <span className="badge badge--ok">Pasaporte Turístico Certificado</span>
+                        <h3 style={{ margin: '0.5rem 0 0.25rem' }}>{recSel.nombre_ruta}</h3>
+                        <p style={{ margin: 0, opacity: 0.78 }}>
+                          Visitante: <strong>{recSel.nombre_visitante}</strong> · {(recSel.hitos || []).length} hitos completados
+                        </p>
+                      </div>
+                      <div className="qr-box" aria-hidden="true" />
                     </div>
-                    <div className="qr-box" aria-hidden="true" />
-                  </div>
+                  )}
                 </>
               )}
             </div>

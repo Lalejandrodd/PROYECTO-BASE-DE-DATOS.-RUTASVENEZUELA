@@ -139,7 +139,7 @@ export default function GestionTransporte() {
     <Layout>
       <ProtectedRoute allowedRoles={['administrador', 'institucion']}>
         <div className="wrap" style={{ paddingBlock: '2rem' }}>
-          <h1 style={{ marginBottom: '1rem' }}>Gestión de vías</h1>
+          <h1 className="page-banner__title" style={{ marginBottom: '1rem' }}>Gestión de vías</h1>
           <GestionVias />
         </div>
       </ProtectedRoute>

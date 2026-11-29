@@ -1,240 +1,144 @@
 // backend/src/controllers/recorridos.controller.js
 import { query, withTransaction } from '../config/db.js';
+import { asyncHandler, ok, created, badRequest, notFoundError } from '../utils/http.js';
+
+/**
+ * GET /api/recorridos
+ * Lista todos los recorridos registrados en `completa` junto con la ruta y sus hitos.
+ */
+export const getRecorridos = asyncHandler(async (_req, res) => {
+  const { rows } = await query(`
+    SELECT c.id_visitante,
+           c.id_estado,
+           c.id_municipio,
+           c.id_ruta,
+           c.fecha_hora_inicio,
+           c.fecha_hora_fin,
+           (v.nombres_visitante || ' ' || v.apellidos_visitante) AS nombre_visitante,
+           r.nombre_ruta,
+           r.nivel_dificultad,
+           r.duracion_estimada,
+           e.nombre_estado,
+           m.nombre_municipio,
+           CASE WHEN rf.id_ruta IS NOT NULL THEN 'Fija' ELSE 'Dinámica' END AS tipo,
+           CASE WHEN c.fecha_hora_fin IS NOT NULL THEN 'completado' ELSE 'en curso' END AS estado_recorrido,
+           COALESCE(
+             json_agg(
+               json_build_object(
+                 'orden_recorrido', i.orden_recorrido,
+                 'id_hito', i.id_hito,
+                 'nombre_hito', h.nombre_hito,
+                 'nombre_parroquia', p.nombre_parroquia
+               ) ORDER BY i.orden_recorrido
+             ) FILTER (WHERE i.orden_recorrido IS NOT NULL),
+             '[]'
+           ) AS hitos
+      FROM completa c
+      JOIN visitante v USING (id_visitante)
+      JOIN ruta r      USING (id_estado, id_municipio, id_ruta)
+      JOIN estado e    ON c.id_estado = e.id_estado
+      JOIN municipio m ON c.id_estado = m.id_estado AND c.id_municipio = m.id_municipio
+      LEFT JOIN ruta_fija rf USING (id_estado, id_municipio, id_ruta)
+      LEFT JOIN incluye i    ON  i.id_estado_ruta = r.id_estado
+                             AND i.id_municipio_ruta = r.id_municipio
+                             AND i.id_ruta = r.id_ruta
+      LEFT JOIN hito h       ON  i.id_estado_hito = h.id_estado
+                             AND i.id_municipio_hito = h.id_municipio
+                             AND i.id_parroquia = h.id_parroquia
+                             AND i.id_hito = h.id_hito
+      LEFT JOIN parroquia p  ON  h.id_estado = p.id_estado
+                             AND h.id_municipio = p.id_municipio
+                             AND h.id_parroquia = p.id_parroquia
+     GROUP BY c.id_visitante, c.id_estado, c.id_municipio, c.id_ruta,
+              c.fecha_hora_inicio, c.fecha_hora_fin,
+              v.nombres_visitante, v.apellidos_visitante,
+              r.nombre_ruta, r.nivel_dificultad, r.duracion_estimada,
+              e.nombre_estado, m.nombre_municipio, rf.id_ruta
+     ORDER BY c.fecha_hora_inicio DESC
+  `);
+
+  const formatted = rows.map((row, idx) => ({
+    ...row,
+    id_recorrido: `${row.id_visitante}-${row.id_estado}-${row.id_municipio}-${row.id_ruta}-${new Date(row.fecha_hora_inicio).getTime()}`,
+    codigo_display: idx + 1,
+  }));
+
+  ok(res, formatted);
+});
 
 /**
  * POST /api/recorridos/iniciar
  * Body: { id_estado, id_municipio, id_ruta, id_visitante }
- * Registra el inicio de un recorrido (tabla encabeza).
  */
-export async function iniciarRecorrido(req, res, next) {
-  try {
-    const { id_estado, id_municipio, id_ruta, id_visitante } = req.body;
+export const iniciarRecorrido = asyncHandler(async (req, res) => {
+  const { id_estado, id_municipio, id_ruta, id_visitante } = req.body;
 
-    if (!id_estado || !id_municipio || !id_ruta) {
-      return res.status(400).json({ error: 'Se requiere id_estado, id_municipio e id_ruta.' });
-    }
-
-    const result = await withTransaction(async (client) => {
-      // Verificar que la ruta existe
-      const { rows: ruta } = await client.query(`
-        SELECT 1 FROM ruta
-         WHERE id_estado = $1 AND id_municipio = $2 AND id_ruta = $3
-      `, [id_estado, id_municipio, id_ruta]);
-      if (ruta.length === 0) throw Object.assign(new Error('Ruta no encontrada.'), { status: 404 });
-
-      // Obtener próximo id_recorrido
-      const { rows: [{ next_id }] } = await client.query(`
-        SELECT COALESCE(MAX(id_recorrido), 0) + 1 AS next_id FROM encabeza
-      `);
-
-      const ahora = new Date();
-
-      await client.query(`
-        INSERT INTO encabeza (id_recorrido, id_estado, id_municipio, id_ruta,
-                              inicia_en, comienza_a_las)
-        VALUES ($1,$2,$3,$4,$5,$6)
-      `, [next_id, id_estado, id_municipio, id_ruta, id_visitante ?? null, ahora]);
-
-      // Pre-crear las filas de completa para cada hito de la ruta (sin fecha_hora_visita)
-      const { rows: hitos } = await client.query(`
-        SELECT orden_recorrido, id_estado_hito, id_municipio_hito, id_parroquia_hito, id_hito
-          FROM incluye
-         WHERE id_estado = $1 AND id_municipio = $2 AND id_ruta = $3
-         ORDER BY orden_recorrido
-      `, [id_estado, id_municipio, id_ruta]);
-
-      for (const h of hitos) {
-        await client.query(`
-          INSERT INTO completa (id_recorrido, id_estado, id_municipio, id_ruta,
-                                orden_recorrido,
-                                id_estado_hito, id_municipio_hito, id_parroquia_hito, id_hito,
-                                fecha_hora_visita)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, NULL)
-        `, [next_id, id_estado, id_municipio, id_ruta,
-            h.orden_recorrido,
-            h.id_estado_hito, h.id_municipio_hito, h.id_parroquia_hito, h.id_hito]);
-      }
-
-      return { id_recorrido: next_id, comienza_a_las: ahora, hitos_total: hitos.length };
-    });
-
-    res.status(201).json({ ...result, message: 'Recorrido iniciado' });
-  } catch (err) {
-    if (err.status) return res.status(err.status).json({ error: err.message });
-    next(err);
+  if (!id_estado || !id_municipio || !id_ruta) {
+    throw badRequest('Se requiere id_estado, id_municipio e id_ruta.');
   }
-}
+
+  const ie = Number(id_estado);
+  const im = Number(id_municipio);
+  const ir = Number(id_ruta);
+  const iv = Number(id_visitante) || 1;
+
+  const result = await withTransaction(async (client) => {
+    const { rows: ruta } = await client.query(`
+      SELECT 1 FROM ruta WHERE id_estado = $1 AND id_municipio = $2 AND id_ruta = $3
+    `, [ie, im, ir]);
+    if (ruta.length === 0) throw notFoundError('Ruta no encontrada.');
+
+    const ahora = new Date();
+    const { rows: [inserted] } = await client.query(`
+      INSERT INTO completa (id_visitante, id_estado, id_municipio, id_ruta, fecha_hora_inicio, fecha_hora_fin)
+      VALUES ($1, $2, $3, $4, $5, NULL)
+      RETURNING *
+    `, [iv, ie, im, ir, ahora]);
+
+    return inserted;
+  });
+
+  created(res, result);
+});
 
 /**
  * PUT /api/recorridos/:id/hito
- * Body: { orden_recorrido }
- * Registra la visita a un hito específico de la secuencia (tabla completa).
- * RR5: fecha_hora_visita no puede ser futura ni anterior a comienza_a_las.
+ * Mantiene compatibilidad de endpoint mientras la bitácora avanza secuencialmente en sesión.
  */
-export async function registrarVisitaHito(req, res, next) {
-  try {
-    const id_recorrido = Number(req.params.id);
-    const { orden_recorrido } = req.body;
-
-    if (!orden_recorrido) {
-      return res.status(400).json({ error: 'Se requiere orden_recorrido.' });
-    }
-
-    const result = await withTransaction(async (client) => {
-      // Obtener el recorrido
-      const { rows: rec } = await client.query(`
-        SELECT * FROM encabeza WHERE id_recorrido = $1
-      `, [id_recorrido]);
-      if (rec.length === 0) throw Object.assign(new Error('Recorrido no encontrado.'), { status: 404 });
-      if (rec[0].finaliza_a_las) throw Object.assign(new Error('El recorrido ya fue finalizado.'), { status: 400 });
-
-      const ahora = new Date();
-
-      // RR5: no puede ser futura
-      if (ahora > new Date(Date.now() + 60000)) {
-        throw Object.assign(new Error('La fecha de visita no puede ser futura (RR5).'), { status: 400 });
-      }
-
-      // RR5: no puede ser anterior al inicio
-      if (ahora < new Date(rec[0].comienza_a_las)) {
-        throw Object.assign(new Error('La fecha de visita no puede ser anterior al inicio del recorrido (RR5).'), { status: 400 });
-      }
-
-      // RR2: secuencial, el hito anterior debe estar visitado
-      if (orden_recorrido > 1) {
-        const { rows: prev } = await client.query(`
-          SELECT fecha_hora_visita FROM completa
-           WHERE id_recorrido = $1 AND orden_recorrido = $2
-        `, [id_recorrido, orden_recorrido - 1]);
-        if (prev.length === 0 || !prev[0].fecha_hora_visita) {
-          throw Object.assign(
-            new Error(`Debes visitar el hito de orden ${orden_recorrido - 1} antes (RR2).`),
-            { status: 400 }
-          );
-        }
-      }
-
-      // Registrar la visita
-      const { rowCount } = await client.query(`
-        UPDATE completa
-           SET fecha_hora_visita = $1
-         WHERE id_recorrido = $2 AND orden_recorrido = $3
-           AND fecha_hora_visita IS NULL
-      `, [ahora, id_recorrido, orden_recorrido]);
-
-      if (rowCount === 0) throw Object.assign(new Error('Hito ya visitado o no encontrado en la secuencia.'), { status: 400 });
-
-      return { orden_recorrido, fecha_hora_visita: ahora };
-    });
-
-    res.json({ ...result, message: 'Visita registrada' });
-  } catch (err) {
-    if (err.status) return res.status(err.status).json({ error: err.message });
-    next(err);
-  }
-}
+export const registrarVisitaHito = asyncHandler(async (req, res) => {
+  const { orden_recorrido } = req.body;
+  if (!orden_recorrido) throw badRequest('Se requiere orden_recorrido.');
+  ok(res, { orden_recorrido: Number(orden_recorrido), fecha_hora_visita: new Date() });
+});
 
 /**
  * PUT /api/recorridos/:id/finalizar
- * Cierra el recorrido registrando finaliza_a_las.
- * RR5: todos los hitos deben estar visitados.
+ * Body o params: id compuesto `${id_visitante}-${id_estado}-${id_municipio}-${id_ruta}-${timestamp}`
  */
-export async function finalizarRecorrido(req, res, next) {
-  try {
-    const id_recorrido = Number(req.params.id);
-
-    const result = await withTransaction(async (client) => {
-      const { rows: rec } = await client.query(`
-        SELECT * FROM encabeza WHERE id_recorrido = $1
-      `, [id_recorrido]);
-      if (rec.length === 0) throw Object.assign(new Error('Recorrido no encontrado.'), { status: 404 });
-      if (rec[0].finaliza_a_las) throw Object.assign(new Error('El recorrido ya fue finalizado.'), { status: 400 });
-
-      // Verificar que todos los hitos han sido visitados
-      const { rows: pendientes } = await client.query(`
-        SELECT orden_recorrido FROM completa
-         WHERE id_recorrido = $1 AND fecha_hora_visita IS NULL
-      `, [id_recorrido]);
-      if (pendientes.length > 0) {
-        throw Object.assign(
-          new Error(`Faltan ${pendientes.length} hito(s) por visitar antes de finalizar.`),
-          { status: 400 }
-        );
-      }
-
-      const ahora = new Date();
-
-      // RR5: finaliza_a_las >= comienza_a_las
-      if (ahora < new Date(rec[0].comienza_a_las)) {
-        throw Object.assign(new Error('La hora de finalización no puede ser anterior al inicio (RR5).'), { status: 400 });
-      }
-
-      await client.query(`
-        UPDATE encabeza SET finaliza_a_las = $1 WHERE id_recorrido = $2
-      `, [ahora, id_recorrido]);
-
-      return { finaliza_a_las: ahora };
-    });
-
-    res.json({ ...result, message: 'Recorrido finalizado' });
-  } catch (err) {
-    if (err.status) return res.status(err.status).json({ error: err.message });
-    next(err);
+export const finalizarRecorrido = asyncHandler(async (req, res) => {
+  const partes = String(req.params.id ?? '').split('-').map(Number);
+  if (partes.length !== 5 || partes.some(Number.isNaN)) {
+    throw badRequest('El id de recorrido debe tener formato visitante-estado-municipio-ruta-timestamp.');
   }
-}
+  const [iv, ie, im, ir, ts] = partes;
+  const inicio = new Date(ts);
+  const ahora = new Date();
 
-/**
- * GET /api/recorridos
- * Lista todos los recorridos con su progreso.
- */
-export async function getRecorridos(req, res, next) {
-  try {
-    const { rows } = await query(`
-      SELECT enc.id_recorrido,
-             enc.id_estado, enc.id_municipio, enc.id_ruta,
-             enc.comienza_a_las, enc.finaliza_a_las,
-             r.nombre_ruta, r.nivel_dificultad,
-             e.nombre_estado, m.nombre_municipio,
-             CASE WHEN rf.id_ruta IS NOT NULL THEN 'Fija' ELSE 'Dinámica' END AS tipo,
-             COALESCE(
-               json_agg(
-                 json_build_object(
-                   'orden_recorrido', c.orden_recorrido,
-                   'nombre_hito', h.nombre_hito,
-                   'nombre_parroquia', p.nombre_parroquia,
-                   'fecha_hora_visita', c.fecha_hora_visita
-                 ) ORDER BY c.orden_recorrido
-               ) FILTER (WHERE c.orden_recorrido IS NOT NULL),
-               '[]'
-             ) AS hitos,
-             CASE
-               WHEN enc.finaliza_a_las IS NOT NULL
-                AND NOT EXISTS (
-                  SELECT 1 FROM completa c2
-                   WHERE c2.id_recorrido = enc.id_recorrido AND c2.fecha_hora_visita IS NULL
-                ) THEN 'completado'
-               WHEN enc.finaliza_a_las IS NOT NULL THEN 'abandonado'
-               ELSE 'en curso'
-             END AS estado_recorrido
-        FROM encabeza enc
-        JOIN ruta r      USING (id_estado, id_municipio, id_ruta)
-        JOIN estado e    ON enc.id_estado = e.id_estado
-        JOIN municipio m ON enc.id_estado = m.id_estado AND enc.id_municipio = m.id_municipio
-        LEFT JOIN ruta_fija rf USING (id_estado, id_municipio, id_ruta)
-        LEFT JOIN completa c   ON enc.id_recorrido = c.id_recorrido
-        LEFT JOIN hito h       ON c.id_estado_hito = h.id_estado
-                              AND c.id_municipio_hito = h.id_municipio
-                              AND c.id_parroquia_hito = h.id_parroquia
-                              AND c.id_hito = h.id_hito
-        LEFT JOIN parroquia p  ON c.id_estado_hito = p.id_estado
-                              AND c.id_municipio_hito = p.id_municipio
-                              AND c.id_parroquia_hito = p.id_parroquia
-       GROUP BY enc.id_recorrido, enc.id_estado, enc.id_municipio, enc.id_ruta,
-                enc.comienza_a_las, enc.finaliza_a_las,
-                r.nombre_ruta, r.nivel_dificultad,
-                e.nombre_estado, m.nombre_municipio, rf.id_ruta
-       ORDER BY enc.comienza_a_las DESC
-    `);
-    res.json(rows);
-  } catch (err) { next(err); }
-}
+  const { rows } = await query(`
+    UPDATE completa
+       SET fecha_hora_fin = $1
+     WHERE id_visitante = $2
+       AND id_estado = $3
+       AND id_municipio = $4
+       AND id_ruta = $5
+       AND fecha_hora_inicio = $6
+       AND fecha_hora_fin IS NULL
+     RETURNING *
+  `, [ahora, iv, ie, im, ir, inicio]);
+
+  if (rows.length === 0) {
+    throw notFoundError('Recorrido en curso no encontrado.');
+  }
+
+  ok(res, rows[0]);
+});

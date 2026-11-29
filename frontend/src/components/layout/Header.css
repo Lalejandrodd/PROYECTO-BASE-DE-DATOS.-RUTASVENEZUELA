@@ -119,6 +119,68 @@
   background: var(--c-orange);
 }
 
+/* Menú desplegable de Reportes */
+.nav-dropdown {
+  position: relative;
+}
+
+.nav-dropdown > a {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+}
+
+.nav-dropdown__chev {
+  font-size: 18px;
+  transition: transform .25s var(--ease);
+}
+
+.nav-dropdown.is-open .nav-dropdown__chev {
+  transform: rotate(180deg);
+}
+
+.nav-dropdown__menu {
+  position: absolute;
+  top: calc(100% + .35rem);
+  left: 0;
+  min-width: 265px;
+  padding: .5rem;
+  border-radius: 16px;
+  background: rgba(20, 20, 20, 0.97);
+  border: 1px solid rgba(233, 197, 159, 0.2);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: opacity .22s, transform .25s var(--ease), visibility .22s;
+  z-index: 60;
+}
+
+.nav-dropdown.is-open .nav-dropdown__menu {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.nav-dropdown__menu a {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .55rem .85rem;
+  border-radius: 10px;
+  font-size: .84rem;
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-transform: none;
+  color: var(--c-sand);
+  white-space: nowrap;
+}
+
+.nav-dropdown__menu a:hover {
+  background: var(--c-sand-12);
+  color: #fff;
+}
+
 /* En modo scroll los enlaces viajan hacia el botón de menú */
 .is-scrolled .site-nav li {
   transform: translateX(var(--dx, 0)) scale(.4);
@@ -205,6 +267,63 @@
 
 .menu-panel a.active {
   color: var(--c-orange);
+}
+
+/* Acordeón de Reportes dentro del panel (scroll / móvil) */
+.menu-panel__acc-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .75rem 1rem;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: .95rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--c-sand);
+  cursor: pointer;
+  text-align: left;
+  transition: background .2s, color .2s;
+}
+
+.menu-panel__acc-btn:hover,
+.menu-panel__acc-btn.is-open {
+  background: var(--c-sand-12);
+  color: #fff;
+}
+
+.menu-panel__acc-chev {
+  margin-left: auto;
+  font-size: 18px;
+  transition: transform .25s var(--ease);
+}
+
+.menu-panel__acc-btn.is-open .menu-panel__acc-chev {
+  transform: rotate(180deg);
+}
+
+.menu-panel__sub {
+  display: none;
+  flex-direction: column;
+  gap: .15rem;
+  padding: .25rem 0 .4rem 1.25rem;
+}
+
+.menu-panel__sub.is-open {
+  display: flex;
+}
+
+.menu-panel a.menu-panel__sub-link {
+  padding: .5rem .85rem;
+  font-size: .84rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: none;
+  border-radius: 10px;
 }
 
 @media (max-width: 900px) {

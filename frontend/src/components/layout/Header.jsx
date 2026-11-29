@@ -2,13 +2,22 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Link, NavLink } from 'react-router-dom';
 import './Header.css';
 
+/* Menú de Reportes por rol/audiencia.
+   Dentro de cada página de Reportes se eligen los RV individuales. */
+export const REPORTES_SUBMENU = [
+  { to: '/reportes?rol=visitante', label: 'Reportes del Visitante', icon: 'person' },
+  { to: '/reportes?rol=institucion', label: 'Reportes de Institución', icon: 'account_balance' },
+  { to: '/reportes?rol=guia', label: 'Reportes del Guía', icon: 'hiking' },
+  { to: '/reportes?rol=administrador', label: 'Reportes del Administrador', icon: 'admin_panel_settings' },
+];
+
 export const NAV = [
   { to: '/', label: 'Inicio', icon: 'home' },
   { to: '/territorio', label: 'Territorio', icon: 'map' },
   { to: '/rutas', label: 'Rutas', icon: 'route' },
   { to: '/hitos', label: 'Hitos', icon: 'location_on' },
   { to: '/recorridos', label: 'Recorridos', icon: 'directions_walk' },
-  { to: '/reportes', label: 'Reportes', icon: 'assessment' },
+  { to: '/reportes', label: 'Reportes', icon: 'assessment', subitems: REPORTES_SUBMENU },
   { to: '/transporte', label: 'Transporte', icon: 'directions_bus' },
   { to: '/experiencias', label: 'Experiencias', icon: 'local_activity' },
 ];
@@ -26,6 +35,10 @@ const leftIn = (el, root) => {
 export default function Header({ profileTo = '/iniciar-sesion' }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  /* dropdown Reportes en la barra top */
+  const [repOpen, setRepOpen] = useState(false);
+  /* acordeón Reportes dentro del menu-panel (scroll/mobile) */
+  const [repPanelOpen, setRepPanelOpen] = useState(false);
   const bar = useRef(null);
   const btn = useRef(null);
   const items = useRef([]);
@@ -34,11 +47,20 @@ export default function Header({ profileTo = '/iniciar-sesion' }) {
     const onScroll = () => {
       const isScrolled = window.scrollY > 24;
       setScrolled(isScrolled);
+      /* cerrar el dropdown top al pasar a scroll */
+      if (isScrolled) setRepOpen(false);
       if (!isScrolled && window.innerWidth > 900) {
         setOpen(false);
+        setRepPanelOpen(false);
       }
     };
-    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        setRepOpen(false);
+        setRepPanelOpen(false);
+      }
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('keydown', onKey);
@@ -78,20 +100,54 @@ export default function Header({ profileTo = '/iniciar-sesion' }) {
             aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={open}
             aria-controls="menu-panel"
-            onClick={() => setOpen((o) => !o)}
+            onClick={() => { setOpen((o) => !o); setRepPanelOpen(false); }}
           >
             <span className="icon icon--menu">menu</span>
             <span className="icon icon--close">close</span>
           </button>
         </div>
 
+        {/* ── Barra superior (> 900 px y sin scroll) ── */}
         <nav className="site-nav" aria-label="Principal">
           <ul>
             {NAV.map((n, i) => (
-              <li key={n.to} ref={(el) => (items.current[i] = el)} style={{ '--i': i }}>
-                <NavLink to={n.to} end={n.to === '/'}>
-                  {n.label}
-                </NavLink>
+              <li
+                key={n.to}
+                ref={(el) => (items.current[i] = el)}
+                style={{ '--i': i }}
+                className={n.subitems ? `nav-dropdown${repOpen ? ' is-open' : ''}` : undefined}
+                onMouseEnter={n.subitems ? () => setRepOpen(true) : undefined}
+                onMouseLeave={n.subitems ? () => setRepOpen(false) : undefined}
+              >
+                {n.subitems ? (
+                  <>
+                    <NavLink
+                      to={n.to}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setRepOpen((v) => !v);
+                      }}
+                    >
+                      {n.label}
+                      <span className="icon nav-dropdown__chev">expand_more</span>
+                    </NavLink>
+                    <div className="nav-dropdown__menu" role="menu">
+                      {n.subitems.map((sub) => (
+                        <Link
+                          key={sub.to}
+                          to={sub.to}
+                          role="menuitem"
+                          onClick={() => setRepOpen(false)}
+                        >
+                          <span className="icon" style={{ fontSize: 16, opacity: 0.7 }}>{sub.icon}</span>
+                          {sub.label}
+                        </Link>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <NavLink to={n.to} end={n.to === '/'}>{n.label}</NavLink>
+                )}
               </li>
             ))}
           </ul>
@@ -104,14 +160,46 @@ export default function Header({ profileTo = '/iniciar-sesion' }) {
         </div>
       </div>
 
+      {/* ── Menu-panel: scroll / mobile ── */}
       <nav id="menu-panel" className="menu-panel" aria-label="Menú" aria-hidden={!open}>
         <ul>
           {NAV.map((n) => (
-            <li key={n.to}>
-              <NavLink to={n.to} end={n.to === '/'} onClick={() => setOpen(false)}>
-                <span className="icon">{n.icon}</span>
-                {n.label}
-              </NavLink>
+            <li key={n.to} className={n.subitems ? 'menu-panel__accordion' : undefined}>
+              {n.subitems ? (
+                <>
+                  {/* Cabecera del acordeón */}
+                  <button
+                    type="button"
+                    className={`menu-panel__acc-btn${repPanelOpen ? ' is-open' : ''}`}
+                    onClick={() => setRepPanelOpen((v) => !v)}
+                    aria-expanded={repPanelOpen}
+                  >
+                    <span className="icon">{n.icon}</span>
+                    {n.label}
+                    <span className="icon menu-panel__acc-chev">expand_more</span>
+                  </button>
+                  {/* Sub-ítems desplegables */}
+                  <ul className={`menu-panel__sub${repPanelOpen ? ' is-open' : ''}`}>
+                    {n.subitems.map((sub) => (
+                      <li key={sub.to}>
+                        <NavLink
+                          to={sub.to}
+                          className="menu-panel__sub-link"
+                          onClick={() => { setOpen(false); setRepPanelOpen(false); }}
+                        >
+                          <span className="icon" style={{ fontSize: 15, opacity: 0.6 }}>{sub.icon}</span>
+                          {sub.label}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <NavLink to={n.to} end={n.to === '/'} onClick={() => setOpen(false)}>
+                  <span className="icon">{n.icon}</span>
+                  {n.label}
+                </NavLink>
+              )}
             </li>
           ))}
         </ul>
