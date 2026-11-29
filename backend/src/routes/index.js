@@ -7,6 +7,8 @@ import rutas from './rutas.routes.js';
 import recorridos from './recorridos.routes.js';
 import recomendador from './recomendador.routes.js';
 import reportes from './reportes.routes.js';
+import vias from './vias.routes.js';        // Lilian
+import paradas from './paradas.routes.js';  // Lilian
 
 const router = Router();
 
@@ -18,5 +20,7 @@ router.use('/rutas', rutas);
 router.use('/recorridos', recorridos);
 router.use('/recomendador', recomendador);
 router.use('/reportes', reportes);
+router.use('/vias', vias);       // Lilian
+router.use('/paradas', paradas); // Lilian
 
 export default router;
