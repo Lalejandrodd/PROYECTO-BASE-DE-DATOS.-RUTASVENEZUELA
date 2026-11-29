@@ -6,7 +6,7 @@ import { createContext, useContext, useState } from 'react';
 
 const STORAGE_KEY = 'rv_sesion_activa';
 
-// Cuentas demo tomadas de 09_insert_andres_actores.sql y 11_insert_lilian.sql
+// Cuentas demo tomadas de 09_insert_andres_actores.sql y 11_insert_vias_paradas_experiencias.sql
 export const CUENTAS_DEMO = {
   visitante: {
     rol: 'visitante',

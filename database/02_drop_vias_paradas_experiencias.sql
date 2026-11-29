@@ -1,4 +1,4 @@
--- 02_drop_lilian.sql | Autor: Lilian
+-- 02_drop_vias_paradas_experiencias.sql | Autor: Lilian
 -- Elimina las tablas vias, paradas, comercios y experiencias.
 SET client_encoding TO 'UTF8';
  

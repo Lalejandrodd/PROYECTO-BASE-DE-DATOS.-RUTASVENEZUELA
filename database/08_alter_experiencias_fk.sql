@@ -1,4 +1,4 @@
--- 08_alter_lilian.sql
+-- 08_alter_experiencias_fk.sql
 -- Agrega la FK de R24 hacia GUIA
 SET client_encoding TO 'UTF8';
 

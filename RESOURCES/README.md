@@ -118,7 +118,7 @@ Para mantener coherencia total entre la Primera Entrega ([`RESOURCES/primera-ent
    - Conservan su clave natural como PK: `parada_trasbordo` (`codigo_oficial`), `punto_de_anclaje` (`id_recurso_tridimensional`), `comercio_aliado` (`rif_comercio_aliado`), `institucion` (`rif_institucion`), `evaluacion` (`codigo_resena`) y `credencial_de_acceso` (`codigo_verificacion`).
    - **Nota sobre códigos de restricciones explícitas de Experiencias**:
      - En el documento de 1.ª Entrega se numeraron `RX1` (vencimiento > activación), `RX2` (hitos englobados pertenecen a la ruta), `RX3` (guía encabeza la ruta) y `RX4` (credencial promocional dentro de vigencia y solo para hitos englobados).
-     - En los scripts SQL v2 ([`05_create_lilian.sql`](file:///c:/dev/PROYECTO-BASE-DE-DATOS.-RUTASVENEZUELA/database/05_create_lilian.sql)), se llamó `RX2` a `codigo_promocional UNIQUE`, desplazando las tres reglas inter-tabla a `RX3` (hitos en ruta), `RX4` (guía encabeza ruta) y `RX5` (credencial dentro de vigencia e hitos englobados). ¡Tener presente esta equivalencia al documentar triggers!
+     - En los scripts SQL v2 ([`05_create_vias_paradas_experiencias.sql`](file:///c:/dev/PROYECTO-BASE-DE-DATOS.-RUTASVENEZUELA/database/05_create_vias_paradas_experiencias.sql)), se llamó `RX2` a `codigo_promocional UNIQUE`, desplazando las tres reglas inter-tabla a `RX3` (hitos en ruta), `RX4` (guía encabeza ruta) y `RX5` (credencial dentro de vigencia e hitos englobados). ¡Tener presente esta equivalencia al documentar triggers!
 
 ---
 
@@ -144,7 +144,7 @@ Para mantener coherencia total entre la Primera Entrega ([`RESOURCES/primera-ent
 | **R13** | `completa` | `(id_visitante, id_estado, id_municipio, id_ruta, fecha_hora_inicio)` | Historial de recorridos. `fecha_hora_fin` opcional (`NULL` si está en curso; `fecha_hora_fin > fecha_hora_inicio`, `RR5`). |
 
 ### Bloque 2: Lilian Morales (`R14–R25` · Vías, Paradas, Comercios y Experiencias)
-- **Scripts**: [`02_drop_lilian.sql`](file:///c:/dev/PROYECTO-BASE-DE-DATOS.-RUTASVENEZUELA/database/02_drop_lilian.sql), [`05_create_lilian.sql`](file:///c:/dev/PROYECTO-BASE-DE-DATOS.-RUTASVENEZUELA/database/05_create_lilian.sql), [`08_alter_lilian.sql`](file:///c:/dev/PROYECTO-BASE-DE-DATOS.-RUTASVENEZUELA/database/08_alter_lilian.sql), [`11_insert_lilian.sql`](file:///c:/dev/PROYECTO-BASE-DE-DATOS.-RUTASVENEZUELA/database/11_insert_lilian.sql)
+- **Scripts**: [`02_drop_vias_paradas_experiencias.sql`](file:///c:/dev/PROYECTO-BASE-DE-DATOS.-RUTASVENEZUELA/database/02_drop_vias_paradas_experiencias.sql), [`05_create_vias_paradas_experiencias.sql`](file:///c:/dev/PROYECTO-BASE-DE-DATOS.-RUTASVENEZUELA/database/05_create_vias_paradas_experiencias.sql), [`08_alter_experiencias_fk.sql`](file:///c:/dev/PROYECTO-BASE-DE-DATOS.-RUTASVENEZUELA/database/08_alter_experiencias_fk.sql), [`11_insert_vias_paradas_experiencias.sql`](file:///c:/dev/PROYECTO-BASE-DE-DATOS.-RUTASVENEZUELA/database/11_insert_vias_paradas_experiencias.sql)
 
 | Código | Tabla | Clave Primaria (PK) | Claves Candidatas / Checks / FKs Destacadas |
 | :--- | :--- | :--- | :--- |
