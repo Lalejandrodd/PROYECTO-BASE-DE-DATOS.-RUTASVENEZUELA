@@ -9,6 +9,8 @@ import Reportes from './pages/Reportes';
 import Territorio from './pages/Territorio';
 import Login from './pages/Login';
 import CrearCuenta from './pages/CrearCuenta';
+import Transporte from './pages/Transporte';               // Lilian
+import GestionTransporte from './pages/GestionTransporte'; // Lilian
 
 export default function App() {
   return (
@@ -24,6 +26,8 @@ export default function App() {
         <Route path="/iniciar-sesion" element={<Login />} />
         <Route path="/crear-cuenta" element={<CrearCuenta />} />
         <Route path="/registro" element={<CrearCuenta />} />
+        <Route path="/transporte" element={<Transporte />} />
+        <Route path="/transporte/gestion" element={<GestionTransporte />} />
         {/* Las demás pantallas específicas se agregarán sobre esta base compartida */}
         <Route path="*" element={<Home />} />
       </Routes>
