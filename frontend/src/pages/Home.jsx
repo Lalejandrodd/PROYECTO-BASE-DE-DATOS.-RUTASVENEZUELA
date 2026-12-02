@@ -67,7 +67,7 @@ export default function Home() {
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="¿Qué quieres conocer?"
+              placeholder="¿Qué ruta quieres conocer?"
               aria-label="Buscar rutas, hitos o experiencias"
             />
             <button type="submit" aria-label="Buscar">

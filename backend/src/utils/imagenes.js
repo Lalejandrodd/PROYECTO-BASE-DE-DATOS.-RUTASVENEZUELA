@@ -1,10 +1,18 @@
 // backend/src/utils/imagenes.js
 // ─────────────────────────────────────────────────────────────────────────────
-// Catálogo estático de imágenes reales de Wikimedia Commons para hitos y rutas.
+// Catálogo y sincronización dinámica de imágenes de Wikimedia Commons.
 // La base de datos NO almacena imágenes (el ERE no lo contempla).
-// Este módulo las asigna en capa de aplicación por nombre de hito/ruta,
-// respetando la licencia y atribución de Wikimedia Commons.
+// Al arrancar el servidor (y al crear nuevos hitos), se consultan en vivo en
+// Wikimedia Commons los hitos que no estén en el catálogo ni en la caché JSON.
 // ─────────────────────────────────────────────────────────────────────────────
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { query } from '../config/db.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CACHE_FILE = path.resolve(__dirname, '../../scripts/.cache-commons/hitos-dinamicos.json');
+const WIKI_UA = { 'User-Agent': 'RutasVenezuela/1.0 (https://rutasvenezuela.local; contact@rutasvenezuela.local)' };
 
 /* ═══════════════════════════════════════════════════════════════════════════
    CATÁLOGO DE IMÁGENES POR NOMBRE DE HITO
@@ -345,14 +353,125 @@ const IMAGENES_RUTA = {
 };
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   CACHÉ DINÁMICA Y SINCRONIZACIÓN CON WIKIMEDIA COMMONS API
+   ═══════════════════════════════════════════════════════════════════════════ */
+let cacheDinamica = {};
+try {
+  if (fs.existsSync(CACHE_FILE)) {
+    cacheDinamica = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
+  }
+} catch {
+  cacheDinamica = {};
+}
+
+function guardarCacheDinamica() {
+  try {
+    fs.mkdirSync(path.dirname(CACHE_FILE), { recursive: true });
+    fs.writeFileSync(CACHE_FILE, JSON.stringify(cacheDinamica, null, 2), 'utf8');
+  } catch {
+    // Si no se puede escribir en disco, se mantiene en memoria
+  }
+}
+
+const stripHtml = (s) => String(s || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+
+async function buscarEnWikimedia(nombreHito, nombreEstado = '') {
+  const consultas = [
+    `${nombreHito} ${nombreEstado} Venezuela`.trim(),
+    `${nombreHito} Venezuela`,
+    nombreHito,
+  ];
+  for (const q of consultas) {
+    try {
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q)}&gsrlimit=6&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=1280&format=json&origin=*`;
+      const res = await fetch(url, { headers: WIKI_UA, signal: AbortSignal.timeout(5000) });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const pages = Object.values(data?.query?.pages || {});
+      const imgPage = pages.find((p) => {
+        const mime = p.imageinfo?.[0]?.mime || '';
+        return mime === 'image/jpeg' || mime === 'image/png';
+      });
+      const info = imgPage?.imageinfo?.[0];
+      if (info?.thumburl || info?.url) {
+        const meta = info.extmetadata || {};
+        return {
+          imagen_url: info.thumburl || info.url,
+          imagen_pagina: info.descriptionurl || null,
+          imagen_autor: stripHtml(meta.Artist?.value) || 'Wikimedia Commons',
+          imagen_licencia: stripHtml(meta.LicenseShortName?.value) || 'CC BY-SA',
+        };
+      }
+    } catch {
+      // Siguiente variante de consulta
+    }
+  }
+  return null;
+}
+
+/** Busca en Wikimedia Commons un hito puntual si aún no tiene imagen asignada. */
+export async function sincronizarImagenHito(nombreHito, nombreEstado = '') {
+  if (!nombreHito || IMAGENES_HITO[nombreHito] || cacheDinamica[nombreHito]) return;
+  const encontrada = await buscarEnWikimedia(nombreHito, nombreEstado);
+  if (encontrada) {
+    cacheDinamica[nombreHito] = {
+      ...encontrada,
+      descripcion: `Hito patrimonial ubicado en ${nombreEstado || 'Venezuela'}.`,
+    };
+    guardarCacheDinamica();
+  }
+}
+
+/** Al arrancar el servidor, sincroniza con Wikimedia todos los hitos nuevos en PostgreSQL. */
+export async function sincronizarImagenesHitos() {
+  try {
+    const { rows } = await query(`
+      SELECT DISTINCT h.nombre_hito, e.nombre_estado
+        FROM hito h
+        JOIN estado e USING (id_estado)
+    `);
+    const pendientes = rows.filter(
+      (r) => !IMAGENES_HITO[r.nombre_hito] && !cacheDinamica[r.nombre_hito]
+    );
+    if (pendientes.length === 0) return;
+
+    let nuevos = 0;
+    for (const h of pendientes) {
+      await sincronizarImagenHito(h.nombre_hito, h.nombre_estado);
+      if (cacheDinamica[h.nombre_hito]) nuevos += 1;
+    }
+    if (nuevos > 0) {
+      console.log(`[Wikimedia] Imágenes asignadas dinámicamente a ${nuevos} hito(s) nuevo(s).`);
+    }
+  } catch (err) {
+    console.warn('[Wikimedia] No se pudieron sincronizar imágenes al iniciar:', err.message);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    FUNCIONES DE ENRIQUECIMIENTO
    ═══════════════════════════════════════════════════════════════════════════ */
+
+const FALLBACK_HITO = {
+  imagen_url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Plaza_Bolivar_de_Caracas_en_la_celebracion_del_Bicentenario.JPG/1280px-Plaza_Bolivar_de_Caracas_en_la_celebracion_del_Bicentenario.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+  imagen_pagina: 'https://commons.wikimedia.org/wiki/File:Plaza_Bolivar_de_Caracas_en_la_celebracion_del_Bicentenario.JPG',
+  imagen_autor: 'Javiermartinez76',
+  imagen_licencia: 'CC BY-SA 3.0',
+};
+
+const obtenerImagenHito = (nombre) => IMAGENES_HITO[nombre] || cacheDinamica[nombre] || null;
 
 /** Enriquece un array de hitos con imagen, descripción y atribución. */
 export function enriquecerHitos(hitos) {
   return hitos.map((h) => {
-    const img = IMAGENES_HITO[h.nombre_hito];
-    if (!img) return { ...h, imagen_url: null, imagen_pagina: null, imagen_autor: null, imagen_licencia: null, descripcion: null };
+    const img = obtenerImagenHito(h.nombre_hito);
+    if (!img) {
+      return {
+        ...h,
+        ...FALLBACK_HITO,
+        descripcion: `Hito patrimonial ubicado en ${h.nombre_parroquia || h.nombre_municipio || 'Venezuela'}.`,
+      };
+    }
     return { ...h, ...img };
   });
 }
@@ -360,8 +479,14 @@ export function enriquecerHitos(hitos) {
 /** Enriquece un solo hito. */
 export function enriquecerHito(hito) {
   if (!hito) return hito;
-  const img = IMAGENES_HITO[hito.nombre_hito];
-  if (!img) return { ...hito, imagen_url: null, imagen_pagina: null, imagen_autor: null, imagen_licencia: null, descripcion: null };
+  const img = obtenerImagenHito(hito.nombre_hito);
+  if (!img) {
+    return {
+      ...hito,
+      ...FALLBACK_HITO,
+      descripcion: `Hito patrimonial ubicado en ${hito.nombre_parroquia || hito.nombre_municipio || 'Venezuela'}.`,
+    };
+  }
   return { ...hito, ...img };
 }
 
@@ -370,6 +495,7 @@ export function enriquecerRutas(rutas) {
   return rutas.map((r) => {
     const img = IMAGENES_RUTA[r.nombre_ruta];
     const hitos = Array.isArray(r.hitos) ? r.hitos : [];
+    const primerHitoImg = hitos.length > 0 ? obtenerImagenHito(hitos[0].nombre_hito)?.imagen_url : null;
 
     const itinerario = hitos
       .sort((a, b) => (a.orden_recorrido || 0) - (b.orden_recorrido || 0))
@@ -385,7 +511,7 @@ export function enriquecerRutas(rutas) {
 
     return {
       ...r,
-      imagen: img?.imagen || null,
+      imagen: img?.imagen || primerHitoImg || FALLBACK_HITO.imagen_url,
       descripcion: img?.descripcion || `Ruta turística por ${r.nombre_estado}.`,
       itinerario,
     };

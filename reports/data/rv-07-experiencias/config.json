@@ -1,0 +1,14 @@
+{
+    "name": "rv-07-experiencias",
+    "engine": "handlebars",
+    "recipe": "chrome-pdf",
+    "creationDate": {
+        "$$date": 1796181601919
+    },
+    "modificationDate": {
+        "$$date": 1796181601919
+    },
+    "shortid": "hn9btUM",
+    "_id": "lvxlyvSzwUf4esPg",
+    "$entitySet": "templates"
+}
