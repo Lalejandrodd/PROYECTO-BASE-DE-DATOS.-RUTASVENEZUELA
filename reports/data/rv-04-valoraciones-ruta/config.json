@@ -1,0 +1,14 @@
+{
+    "name": "rv-04-valoraciones-ruta",
+    "engine": "handlebars",
+    "recipe": "chrome-pdf",
+    "creationDate": {
+        "$$date": 1796181601900
+    },
+    "modificationDate": {
+        "$$date": 1796181601900
+    },
+    "shortid": "cLtalLR",
+    "_id": "bXTz8Od8SUkg5d1a",
+    "$entitySet": "templates"
+}

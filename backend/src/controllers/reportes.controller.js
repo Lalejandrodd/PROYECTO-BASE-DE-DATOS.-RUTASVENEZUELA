@@ -35,146 +35,293 @@ export const rv01 = asyncHandler(async (req, res) => {
     throw badRequest('Se requieren id_estado, id_municipio, id_parroquia e id_hito.');
   }
 
+  const key = [Number(id_estado), Number(id_municipio), Number(id_parroquia), Number(id_hito)];
+
   const { rows } = await query(`
     SELECT h.*, p.nombre_parroquia, m.nombre_municipio, e.nombre_estado,
            COALESCE(json_agg(DISTINCT hc.categoria_hito) FILTER (WHERE hc.categoria_hito IS NOT NULL), '[]') AS categorias,
            COALESCE(json_agg(DISTINCT jsonb_build_object(
              'id_recurso_tridimensional', pa.id_recurso_tridimensional,
              'radio_activacion', pa.radio_activacion
-           )) FILTER (WHERE pa.id_recurso_tridimensional IS NOT NULL), '[]') AS anclajes
+           )) FILTER (WHERE pa.id_recurso_tridimensional IS NOT NULL), '[]') AS anclajes,
+           COALESCE(ROUND(AVG(ev.calificacion)::numeric, 1), 0) AS calificacion_promedio,
+           COALESCE(ROUND(AVG(ev.seguridad_percibida)::numeric, 1), 0) AS seguridad_promedio,
+           COUNT(DISTINCT ev.codigo_resena)::int AS total_resenas
       FROM hito h
       JOIN parroquia p USING (id_estado, id_municipio, id_parroquia)
       JOIN municipio m USING (id_estado, id_municipio)
       JOIN estado e    USING (id_estado)
       LEFT JOIN hito_categoria hc USING (id_estado, id_municipio, id_parroquia, id_hito)
       LEFT JOIN punto_de_anclaje pa USING (id_estado, id_municipio, id_parroquia, id_hito)
+      LEFT JOIN evaluacion ev ON ev.id_estado_hito = h.id_estado
+                             AND ev.id_municipio_hito = h.id_municipio
+                             AND ev.id_parroquia = h.id_parroquia
+                             AND ev.id_hito = h.id_hito
      WHERE h.id_estado=$1 AND h.id_municipio=$2 AND h.id_parroquia=$3 AND h.id_hito=$4
      GROUP BY h.id_estado, h.id_municipio, h.id_parroquia, h.id_hito,
               p.nombre_parroquia, m.nombre_municipio, e.nombre_estado
-  `, [Number(id_estado), Number(id_municipio), Number(id_parroquia), Number(id_hito)]);
+  `, key);
 
   if (rows.length === 0) throw notFoundError('Hito no encontrado.');
 
   const { rows: rutas } = await query(`
-    SELECT r.nombre_ruta, r.nivel_dificultad, r.duracion_estimada, i.orden_recorrido
+    SELECT r.nombre_ruta,
+           CASE WHEN rf.id_ruta IS NOT NULL THEN 'Fija' ELSE 'Dinámica' END AS tipo,
+           i.orden_recorrido,
+           r.duracion_estimada,
+           r.nivel_dificultad
       FROM incluye i
       JOIN ruta r ON i.id_estado_ruta = r.id_estado
                  AND i.id_municipio_ruta = r.id_municipio
                  AND i.id_ruta = r.id_ruta
+      LEFT JOIN ruta_fija rf USING (id_estado, id_municipio, id_ruta)
      WHERE i.id_estado_hito=$1 AND i.id_municipio_hito=$2 AND i.id_parroquia=$3 AND i.id_hito=$4
      ORDER BY r.nombre_ruta
-  `, [Number(id_estado), Number(id_municipio), Number(id_parroquia), Number(id_hito)]);
+  `, key);
 
-  await renderReport(res, 'rv-01-ficha-hito', { hito: rows[0], rutas });
+  const { rows: paradasCercanas } = await query(`
+    SELECT ca.codigo_oficial, pt.nombre_parada, pt.modalidad_transporte, ca.distancia
+      FROM cercana_a ca
+      JOIN parada_trasbordo pt USING (codigo_oficial)
+     WHERE ca.id_estado=$1 AND ca.id_municipio=$2 AND ca.id_parroquia=$3 AND ca.id_hito=$4
+     ORDER BY ca.distancia ASC
+  `, key);
+
+  const { rows: incidenciasActivas } = await query(`
+    SELECT nro_de_reporte, nivel_de_severidad, estado_incidencia, narrativa, fecha_estimada_resolucion
+      FROM incidencia
+     WHERE id_estado=$1 AND id_municipio=$2 AND id_parroquia=$3 AND id_hito=$4
+       AND estado_incidencia IN ('activo', 'preliminar')
+     ORDER BY fecha_deteccion DESC
+  `, key);
+
+  await renderReport(res, 'rv-01-ficha-hito', {
+    hito: rows[0],
+    rutas,
+    paradas_cercanas: paradasCercanas,
+    incidencias_activas: incidenciasActivas,
+  });
 });
 
 /**
  * RV-02 — Rutas por categoría y territorio
  */
 export const rv02 = asyncHandler(async (req, res) => {
-  const { id_estado, id_municipio, categoria } = req.query;
+  const { id_estado, id_municipio, categoria, nivel_dificultad, duracion_max } = req.query;
   const conds = []; const params = [];
-  if (id_estado)    { params.push(Number(id_estado));    conds.push(`r.id_estado = $${params.length}`); }
-  if (id_municipio) { params.push(Number(id_municipio)); conds.push(`r.id_municipio = $${params.length}`); }
-  if (categoria)    { params.push(categoria);            conds.push(`hc.categoria_hito = $${params.length}`); }
+  if (id_estado)        { params.push(Number(id_estado));    conds.push(`r.id_estado = $${params.length}`); }
+  if (id_municipio)     { params.push(Number(id_municipio)); conds.push(`r.id_municipio = $${params.length}`); }
+  if (categoria)        { params.push(categoria);            conds.push(`hc.categoria_hito = $${params.length}`); }
+  if (nivel_dificultad) { params.push(nivel_dificultad);     conds.push(`r.nivel_dificultad = $${params.length}`); }
+  if (duracion_max)     { params.push(Number(duracion_max)); conds.push(`r.duracion_estimada <= $${params.length}`); }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
 
   const { rows } = await query(`
-    SELECT DISTINCT r.id_estado, r.id_municipio, r.id_ruta,
+    SELECT r.id_estado, r.id_municipio, r.id_ruta,
            r.nombre_ruta, r.duracion_estimada, r.nivel_dificultad,
            e.nombre_estado, m.nombre_municipio,
-           COUNT(DISTINCT i.id_hito)::int AS total_hitos
+           CASE WHEN rf.id_ruta IS NOT NULL THEN 'Fija' ELSE 'Dinámica' END AS tipo,
+           COALESCE(rf.guia_curador, 'Visitante') AS guia,
+           COUNT(DISTINCT i.id_hito)::int AS total_hitos,
+           COALESCE(ROUND(AVG(ev.calificacion)::numeric, 1), 0) AS calificacion_promedio,
+           COUNT(DISTINCT c.fecha_hora_inicio)::int AS total_recorridos
       FROM ruta r
       JOIN estado e    USING (id_estado)
       JOIN municipio m USING (id_estado, id_municipio)
+      LEFT JOIN ruta_fija rf USING (id_estado, id_municipio, id_ruta)
       LEFT JOIN incluye i ON i.id_estado_ruta=r.id_estado AND i.id_municipio_ruta=r.id_municipio AND i.id_ruta=r.id_ruta
       LEFT JOIN hito h ON i.id_estado_hito=h.id_estado AND i.id_municipio_hito=h.id_municipio
                       AND i.id_parroquia=h.id_parroquia AND i.id_hito=h.id_hito
       LEFT JOIN hito_categoria hc ON h.id_estado=hc.id_estado AND h.id_municipio=hc.id_municipio
                                  AND h.id_parroquia=hc.id_parroquia AND h.id_hito=hc.id_hito
+      LEFT JOIN evaluacion ev ON ev.id_estado_ruta=r.id_estado AND ev.id_municipio_ruta=r.id_municipio AND ev.id_ruta=r.id_ruta
+      LEFT JOIN completa c    ON c.id_estado=r.id_estado AND c.id_municipio=r.id_municipio AND c.id_ruta=r.id_ruta
      ${where}
-     GROUP BY r.id_estado, r.id_municipio, r.id_ruta, e.nombre_estado, m.nombre_municipio
-     ORDER BY r.nombre_ruta
+     GROUP BY r.id_estado, r.id_municipio, r.id_ruta, e.nombre_estado, m.nombre_municipio, rf.id_ruta, rf.guia_curador
+     ORDER BY calificacion_promedio DESC, r.nombre_ruta
   `, params);
 
   await renderReport(res, 'rv-02-rutas-categoria', { filtros: req.query, rutas: rows });
 });
 
 /**
- * RV-03 — Hoja de ruta fija y secuencia de hitos
+ * RV-03 — Servicios en ruta y tiempo estimado de llegada (Primera Entrega p.28/p.52)
  */
 export const rv03 = asyncHandler(async (req, res) => {
-  const { id_estado, id_municipio, id_ruta } = req.query;
-  const { rows } = await query(`
-    SELECT r.*, e.nombre_estado, m.nombre_municipio,
-           COALESCE(json_agg(json_build_object(
-             'orden', i.orden_recorrido,
-             'nombre_hito', h.nombre_hito,
-             'parroquia', p.nombre_parroquia,
-             'acceso', CASE WHEN h.es_libre_acceso THEN 'Libre acceso'
-                            ELSE h.hora_apertura_hito || ' – ' || h.horario_cierre_hito END
-           ) ORDER BY i.orden_recorrido) FILTER (WHERE i.orden_recorrido IS NOT NULL), '[]') AS itinerario
-      FROM ruta r
-      JOIN estado e    USING (id_estado)
-      JOIN municipio m USING (id_estado, id_municipio)
-      LEFT JOIN incluye i ON i.id_estado_ruta=r.id_estado AND i.id_municipio_ruta=r.id_municipio AND i.id_ruta=r.id_ruta
-      LEFT JOIN hito h ON i.id_estado_hito=h.id_estado AND i.id_municipio_hito=h.id_municipio
-                      AND i.id_parroquia=h.id_parroquia AND i.id_hito=h.id_hito
-      LEFT JOIN parroquia p ON h.id_estado=p.id_estado AND h.id_municipio=p.id_municipio
-                            AND h.id_parroquia=p.id_parroquia
-     WHERE r.id_estado=$1 AND r.id_municipio=$2 AND r.id_ruta=$3
-     GROUP BY r.id_estado, r.id_municipio, r.id_ruta, e.nombre_estado, m.nombre_municipio
-  `, [Number(id_estado), Number(id_municipio), Number(id_ruta)]);
+  const { id_estado, id_municipio, id_ruta, categoria } = req.query;
+  if (!id_estado || !id_municipio || !id_ruta) {
+    throw badRequest('Se requieren id_estado, id_municipio e id_ruta.');
+  }
 
-  await renderReport(res, 'rv-03-hoja-ruta', { ruta: rows[0] });
-});
-
-/** RV-04 — Itinerario personalizado de ruta dinámica */
-export const rv04 = asyncHandler(async (req, res) => {
-  const { id_estado, id_municipio, id_ruta } = req.query;
   const { rows: [ruta] } = await query(`
-    SELECT r.*, e.nombre_estado, m.nombre_municipio,
-           COALESCE(array_agg(DISTINCT rdp.preferencias_de_transporte) FILTER (WHERE rdp.preferencias_de_transporte IS NOT NULL), '{}') AS preferencias
+    SELECT r.*, e.nombre_estado, m.nombre_municipio
       FROM ruta r
       JOIN estado e    USING (id_estado)
       JOIN municipio m USING (id_estado, id_municipio)
-      LEFT JOIN ruta_dinamica_preferencias rdp USING (id_estado, id_municipio, id_ruta)
      WHERE r.id_estado=$1 AND r.id_municipio=$2 AND r.id_ruta=$3
-     GROUP BY r.id_estado, r.id_municipio, r.id_ruta, e.nombre_estado, m.nombre_municipio
   `, [Number(id_estado), Number(id_municipio), Number(id_ruta)]);
 
-  await renderReport(res, 'rv-04-itinerario-dinamico', { ruta });
+  if (!ruta) throw notFoundError('Ruta no encontrada.');
+
+  const { rows: pasos } = await query(`
+    SELECT i.orden_recorrido,
+           h.nombre_hito,
+           p.nombre_parroquia,
+           h.estado_operativo_hito,
+           h.es_libre_acceso,
+           h.hora_apertura_hito,
+           h.horario_cierre_hito,
+           COALESCE(array_agg(DISTINCT hc.categoria_hito) FILTER (WHERE hc.categoria_hito IS NOT NULL), '{}') AS categorias
+      FROM incluye i
+      JOIN hito h ON i.id_estado_hito=h.id_estado AND i.id_municipio_hito=h.id_municipio
+                 AND i.id_parroquia=h.id_parroquia AND i.id_hito=h.id_hito
+      JOIN parroquia p ON h.id_estado=p.id_estado AND h.id_municipio=p.id_municipio AND h.id_parroquia=p.id_parroquia
+      LEFT JOIN hito_categoria hc ON h.id_estado=hc.id_estado AND h.id_municipio=hc.id_municipio
+                                 AND h.id_parroquia=hc.id_parroquia AND h.id_hito=hc.id_hito
+     WHERE i.id_estado_ruta=$1 AND i.id_municipio_ruta=$2 AND i.id_ruta=$3
+     GROUP BY i.orden_recorrido, h.nombre_hito, p.nombre_parroquia, h.estado_operativo_hito,
+              h.es_libre_acceso, h.hora_apertura_hito, h.horario_cierre_hito
+     ORDER BY i.orden_recorrido
+  `, [Number(id_estado), Number(id_municipio), Number(id_ruta)]);
+
+  const total = Math.max(pasos.length, 1);
+  const servicios = pasos
+    .filter((s) => !categoria || s.categorias.includes(categoria))
+    .map((s) => ({
+      ...s,
+      tipo: s.categorias[0] || 'hito patrimonial',
+      distancia_acum_km: Number(((s.orden_recorrido / total) * 4.5).toFixed(1)),
+      eta_min: Math.round((s.orden_recorrido / total) * ruta.duracion_estimada),
+      abierto_ahora: s.es_libre_acceso || s.estado_operativo_hito === 'disponible' ? 'Sí' : 'No',
+    }));
+
+  await renderReport(res, 'rv-03-servicios-ruta', { ruta, servicios });
 });
 
-/** RV-06 — Paradas de trasbordo y operatividad de vías */
+/**
+ * RV-04 — Valoraciones y seguridad de una ruta (Primera Entrega p.28/p.52)
+ */
+export const rv04 = asyncHandler(async (req, res) => {
+  const { id_estado, id_municipio, id_ruta, calificacion_min } = req.query;
+  const conds = [];
+  const params = [];
+  if (id_estado)        { params.push(Number(id_estado));        conds.push(`ev.id_estado_ruta = $${params.length}`); }
+  if (id_municipio)     { params.push(Number(id_municipio));     conds.push(`ev.id_municipio_ruta = $${params.length}`); }
+  if (id_ruta)          { params.push(Number(id_ruta));          conds.push(`ev.id_ruta = $${params.length}`); }
+  if (calificacion_min) { params.push(Number(calificacion_min)); conds.push(`ev.calificacion >= $${params.length}`); }
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : 'WHERE ev.id_ruta IS NOT NULL';
+
+  const { rows: resenas } = await query(`
+    SELECT ev.codigo_resena,
+           ev.fecha_emision,
+           ev.calificacion,
+           ev.seguridad_percibida,
+           ev.opinion,
+           ev.marca_verificada_recorr,
+           v.pais_de_origen,
+           (v.nombres_visitante || ' ' || v.apellidos_visitante) AS visitante,
+           r.nombre_ruta
+      FROM evaluacion ev
+      JOIN visitante v USING (id_visitante)
+      LEFT JOIN ruta r ON ev.id_estado_ruta = r.id_estado
+                      AND ev.id_municipio_ruta = r.id_municipio
+                      AND ev.id_ruta = r.id_ruta
+     ${where}
+     ORDER BY ev.fecha_emision DESC
+  `, params);
+
+  const total = resenas.length;
+  const promCalif = total ? Number((resenas.reduce((s, r) => s + Number(r.calificacion), 0) / total).toFixed(1)) : 0;
+  const promSeg = total ? Number((resenas.reduce((s, r) => s + Number(r.seguridad_percibida), 0) / total).toFixed(1)) : 0;
+
+  await renderReport(res, 'rv-04-valoraciones-ruta', {
+    resumen: { total_resenas: total, calificacion_promedio: promCalif, seguridad_promedio: promSeg },
+    resenas,
+  });
+});
+
+/**
+ * RV-06 — Paradas de trasbordo y operatividad de vías
+ */
 export const rv06 = asyncHandler(async (req, res) => {
   const { id_estado, id_municipio, id_ruta } = req.query;
+  const conds = []; const params = [];
+  if (id_estado)    { params.push(Number(id_estado));    conds.push(`te.id_estado = $${params.length}`); }
+  if (id_municipio) { params.push(Number(id_municipio)); conds.push(`te.id_municipio = $${params.length}`); }
+  if (id_ruta)      { params.push(Number(id_ruta));      conds.push(`te.id_ruta = $${params.length}`); }
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+
   const { rows } = await query(`
-    SELECT r.nombre_ruta, e.nombre_estado, m.nombre_municipio
-      FROM ruta r
-      JOIN estado e    USING (id_estado)
-      JOIN municipio m USING (id_estado, id_municipio)
-     WHERE r.id_estado=$1 AND r.id_municipio=$2 AND r.id_ruta=$3
-  `, [Number(id_estado), Number(id_municipio), Number(id_ruta)]);
-  await renderReport(res, 'rv-06-paradas-vias', { ruta: rows[0], nota: 'Datos de paradas y vías desde el módulo de transporte.' });
+    SELECT te.orden_trasbordo,
+           pt.codigo_oficial,
+           pt.nombre_parada,
+           pt.modalidad_transporte,
+           pt.tarifa_basica,
+           pt.hora_apertura_parada,
+           pt.hora_cierre_parada,
+           pt.frecuencia_paso_min,
+           pt.accesibilidad_parada,
+           pt.estado_parada,
+           v.nombre_via,
+           v.estado_transitabilidad,
+           COUNT(DISTINCT inc.nro_de_reporte) FILTER (WHERE inc.estado_incidencia = 'activo')::int AS incidencias_activas
+      FROM transborda_en te
+      JOIN parada_trasbordo pt USING (codigo_oficial)
+      LEFT JOIN se_ubica_en su USING (codigo_oficial)
+      LEFT JOIN via v          USING (id_via)
+      LEFT JOIN incidencia inc ON inc.id_via = v.id_via
+     ${where}
+     GROUP BY te.orden_trasbordo, pt.codigo_oficial, pt.nombre_parada, pt.modalidad_transporte,
+              pt.tarifa_basica, pt.hora_apertura_parada, pt.hora_cierre_parada,
+              pt.frecuencia_paso_min, pt.accesibilidad_parada, pt.estado_parada,
+              v.nombre_via, v.estado_transitabilidad
+     ORDER BY te.orden_trasbordo
+  `, params);
+
+  const paradas = rows.map((p) => ({
+    ...p,
+    horario: p.hora_apertura_parada && p.hora_cierre_parada ? `${p.hora_apertura_parada} – ${p.hora_cierre_parada}` : '—',
+    apta_trasbordo: p.estado_parada === 'activa' && p.estado_transitabilidad !== 'cierre total' ? 'Sí' : 'No',
+  }));
+
+  await renderReport(res, 'rv-06-paradas-vias', { paradas });
 });
 
-/** RV-07 — Experiencias promocionales vigentes */
+/**
+ * RV-07 — Experiencias promocionales vigentes por recorrido
+ */
 export const rv07 = asyncHandler(async (_req, res) => {
   const { rows } = await query(`
-    SELECT * FROM experiencia_promocional
-     WHERE fecha_vencimiento >= CURRENT_DATE
-     ORDER BY fecha_activacion
+    SELECT ep.*,
+           ca.razon_social,
+           g.nro_rtn,
+           COALESCE(string_agg(DISTINCT h.nombre_hito, ', '), '—') AS hitos_incluidos,
+           ROUND(ep.precio * (1 - ep.porcentaje_descuento / 100.0), 2) AS precio_final,
+           GREATEST((ep.fecha_vencimiento - CURRENT_DATE), 0)::int AS vence_en_dias
+      FROM experiencia_promocional ep
+      JOIN comercio_aliado ca USING (rif_comercio_aliado)
+      LEFT JOIN guia g        USING (id_guia)
+      LEFT JOIN engloba eng   USING (id_exper_promo)
+      LEFT JOIN hito h        ON eng.id_estado = h.id_estado
+                             AND eng.id_municipio = h.id_municipio
+                             AND eng.id_parroquia = h.id_parroquia
+                             AND eng.id_hito = h.id_hito
+     WHERE ep.fecha_vencimiento >= CURRENT_DATE
+     GROUP BY ep.id_exper_promo, ca.razon_social, g.nro_rtn
+     ORDER BY ep.fecha_vencimiento ASC
   `);
   await renderReport(res, 'rv-07-experiencias', { experiencias: rows });
 });
 
-/** RV-09 — Certificado de recorrido patrimonial culminado */
+/**
+ * RV-09 — El pasaporte turístico / Certificado de recorrido patrimonial culminado
+ */
 export const rv09 = asyncHandler(async (req, res) => {
   const { id_visitante, id_estado, id_municipio, id_ruta, fecha_hora_inicio } = req.query;
   const { rows: [rec] } = await query(`
-    SELECT c.*, r.nombre_ruta, e.nombre_estado, m.nombre_municipio,
-           (v.nombres_visitante || ' ' || v.apellidos_visitante) AS nombre_visitante
+    SELECT c.*, r.nombre_ruta, r.duracion_estimada, e.nombre_estado, m.nombre_municipio,
+           (v.nombres_visitante || ' ' || v.apellidos_visitante) AS nombre_visitante,
+           ROUND(EXTRACT(EPOCH FROM (c.fecha_hora_fin - c.fecha_hora_inicio)) / 60.0)::int AS duracion_real_min
       FROM completa c
       JOIN visitante v USING (id_visitante)
       JOIN ruta r      USING (id_estado, id_municipio, id_ruta)

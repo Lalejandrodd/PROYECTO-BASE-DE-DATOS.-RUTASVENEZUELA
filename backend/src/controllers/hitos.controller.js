@@ -1,7 +1,7 @@
 // backend/src/controllers/hitos.controller.js
 import { query, withTransaction } from '../config/db.js';
 import { asyncHandler, ok, created, notFoundError, idCompuesto, badRequest } from '../utils/http.js';
-import { enriquecerHitos, enriquecerHito } from '../utils/imagenes.js';
+import { enriquecerHitos, enriquecerHito, sincronizarImagenHito } from '../utils/imagenes.js';
 
 export const getHitos = asyncHandler(async (req, res) => {
   const { id_estado, id_municipio, id_parroquia, estado_operativo, categoria } = req.query;
@@ -120,5 +120,74 @@ export const createHito = asyncHandler(async (req, res) => {
     return hitoRow;
   });
 
-  created(res, result);
+  // Buscar imagen en Wikimedia Commons para el nuevo hito sin bloquear la respuesta
+  sincronizarImagenHito(result.nombre_hito).catch(() => {});
+
+  created(res, enriquecerHito(result));
+});
+
+export const updateHito = asyncHandler(async (req, res) => {
+  const [ie, im, ip, ih] = idCompuesto(req.params.id, 4, 'id de hito');
+  const {
+    nombre_hito, latitud_hito, longitud_hito, elevacion_hito,
+    estado_operativo_hito, es_libre_acceso,
+    hora_apertura_hito, horario_cierre_hito,
+    categorias,
+  } = req.body;
+
+  const updated = await withTransaction(async (client) => {
+    const libre = es_libre_acceso;
+    const { rows: [row] } = await client.query(`
+      UPDATE hito
+         SET nombre_hito           = COALESCE($5, nombre_hito),
+             latitud_hito          = COALESCE($6, latitud_hito),
+             longitud_hito         = COALESCE($7, longitud_hito),
+             elevacion_hito        = COALESCE($8, elevacion_hito),
+             estado_operativo_hito = COALESCE($9, estado_operativo_hito),
+             es_libre_acceso       = COALESCE($10, es_libre_acceso),
+             hora_apertura_hito    = CASE WHEN COALESCE($10, es_libre_acceso) THEN NULL ELSE COALESCE($11, hora_apertura_hito) END,
+             horario_cierre_hito   = CASE WHEN COALESCE($10, es_libre_acceso) THEN NULL ELSE COALESCE($12, horario_cierre_hito) END
+       WHERE id_estado = $1 AND id_municipio = $2 AND id_parroquia = $3 AND id_hito = $4
+       RETURNING *
+    `, [
+      ie, im, ip, ih,
+      nombre_hito ?? null,
+      latitud_hito !== undefined ? Number(latitud_hito) : null,
+      longitud_hito !== undefined ? Number(longitud_hito) : null,
+      elevacion_hito !== undefined ? Number(elevacion_hito) : null,
+      estado_operativo_hito ?? null,
+      libre !== undefined ? Boolean(libre) : null,
+      hora_apertura_hito ?? null,
+      horario_cierre_hito ?? null,
+    ]);
+
+    if (!row) throw notFoundError('Hito no encontrado.');
+
+    if (Array.isArray(categorias) && categorias.length > 0) {
+      await client.query(
+        'DELETE FROM hito_categoria WHERE id_estado = $1 AND id_municipio = $2 AND id_parroquia = $3 AND id_hito = $4',
+        [ie, im, ip, ih]
+      );
+      for (const cat of categorias) {
+        await client.query(
+          'INSERT INTO hito_categoria (id_estado, id_municipio, id_parroquia, id_hito, categoria_hito) VALUES ($1,$2,$3,$4,$5)',
+          [ie, im, ip, ih, cat]
+        );
+      }
+    }
+
+    return row;
+  });
+
+  ok(res, enriquecerHito(updated));
+});
+
+export const deleteHito = asyncHandler(async (req, res) => {
+  const [ie, im, ip, ih] = idCompuesto(req.params.id, 4, 'id de hito');
+  const { rowCount } = await query(
+    'DELETE FROM hito WHERE id_estado = $1 AND id_municipio = $2 AND id_parroquia = $3 AND id_hito = $4',
+    [ie, im, ip, ih]
+  );
+  if (rowCount === 0) throw notFoundError('Hito no encontrado.');
+  ok(res, { eliminado: true, id: req.params.id });
 });

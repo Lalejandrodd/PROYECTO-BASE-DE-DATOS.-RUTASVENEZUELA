@@ -1,0 +1,14 @@
+{
+    "name": "rv-03-servicios-ruta",
+    "engine": "handlebars",
+    "recipe": "chrome-pdf",
+    "creationDate": {
+        "$$date": 1796181601890
+    },
+    "modificationDate": {
+        "$$date": 1796181601890
+    },
+    "shortid": "VE8TOp5",
+    "_id": "80uafQFEeIas1CKb",
+    "$entitySet": "templates"
+}

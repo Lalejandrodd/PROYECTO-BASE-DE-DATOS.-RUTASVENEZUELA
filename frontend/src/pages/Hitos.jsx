@@ -224,6 +224,12 @@ export default function Hitos() {
   const [busqueda, setBusqueda] = useState('');
   const [vistaModo, setVistaModo] = useState('tarjetas');
   const [hitoActivo, setHitoActivo] = useState(null);
+  const [pagina, setPagina] = useState(1);
+  const ITEMS_POR_PAGINA = 12;
+
+  useEffect(() => {
+    setPagina(1);
+  }, [categoriaActiva, idEstado, idMunicipio, idParroquia, estadoOperativo, busqueda]);
 
   const municipiosDisponibles = useMemo(
     () =>
@@ -588,8 +594,11 @@ export default function Hitos() {
             </button>
           </div>
         ) : vistaModo === 'tarjetas' ? (
-          <div className="cards-grid">
-            {hitosFiltrados.map((hito) => (
+          <>
+            <div className="cards-grid">
+              {hitosFiltrados
+                .slice((pagina - 1) * ITEMS_POR_PAGINA, pagina * ITEMS_POR_PAGINA)
+                .map((hito) => (
               <article
                 key={`${hito.id_estado}-${hito.id_municipio}-${hito.id_parroquia}-${hito.id_hito}`}
                 className="media-card"
@@ -646,7 +655,64 @@ export default function Hitos() {
                 </div>
               </article>
             ))}
-          </div>
+            </div>
+
+            {Math.ceil(hitosFiltrados.length / ITEMS_POR_PAGINA) > 1 && (() => {
+              const totalPaginas = Math.ceil(hitosFiltrados.length / ITEMS_POR_PAGINA);
+              const mostrados = hitosFiltrados.slice((pagina - 1) * ITEMS_POR_PAGINA, pagina * ITEMS_POR_PAGINA).length;
+              return (
+                <nav className="pagination" aria-label="Paginación de hitos">
+                  <span>
+                    Mostrando <strong>{mostrados}</strong> de <strong>{hitosFiltrados.length}</strong> hitos · Página {pagina} de {totalPaginas}
+                  </span>
+                  <div className="pagination__btns">
+                    <button
+                      type="button"
+                      className="page-btn"
+                      disabled={pagina === 1}
+                      onClick={() => setPagina(1)}
+                    >
+                      Primera
+                    </button>
+                    <button
+                      type="button"
+                      className="page-btn"
+                      disabled={pagina === 1}
+                      onClick={() => setPagina((p) => Math.max(1, p - 1))}
+                    >
+                      Anterior
+                    </button>
+                    {Array.from({ length: totalPaginas }, (_, idx) => idx + 1).map((num) => (
+                      <button
+                        key={num}
+                        type="button"
+                        className={`page-btn${pagina === num ? ' is-active' : ''}`}
+                        onClick={() => setPagina(num)}
+                      >
+                        {num}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="page-btn"
+                      disabled={pagina === totalPaginas}
+                      onClick={() => setPagina((p) => Math.min(totalPaginas, p + 1))}
+                    >
+                      Siguiente
+                    </button>
+                    <button
+                      type="button"
+                      className="page-btn"
+                      disabled={pagina === totalPaginas}
+                      onClick={() => setPagina(totalPaginas)}
+                    >
+                      Última
+                    </button>
+                  </div>
+                </nav>
+              );
+            })()}
+          </>
         ) : (
           <DataTable
             rows={hitosFiltrados}

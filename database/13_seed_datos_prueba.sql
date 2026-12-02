@@ -361,4 +361,74 @@ JOIN ruta r ON (r.id_estado, r.id_municipio) = (mr.id_estado, mr.id_municipio)
      AND r.nombre_ruta = v.ruta_nom
 ON CONFLICT (id_visitante, id_estado, id_municipio, id_ruta, fecha_hora_inicio) DO NOTHING;
 
+INSERT INTO visitante (tipo_doc_visitante, nro_doc_visitante, nombres_visitante, apellidos_visitante, pais_de_origen,
+                       idioma_nativo, grupo_sanguineo, accesibilidad_visitante, telefono_visitante)
+SELECT CASE WHEN i % 6 = 0 THEN 'pasaporte' ELSE 'cédula' END,
+       CASE WHEN i % 6 = 0 THEN 'PA00' || lpad((7000 + i)::text, 4, '0') ELSE (26000000 + i)::text END,
+       x.n[i % 12 + 1], x.a[(i * 5) % 12 + 1],
+       CASE WHEN i % 6 = 0 THEN (ARRAY['Colombia', 'España', 'Italia', 'Chile'])[(i / 6) % 4 + 1] ELSE 'Venezuela' END,
+       CASE WHEN i % 12 = 0 THEN 'inglés' ELSE 'español' END,
+       (ARRAY['O+', 'A+', 'B+', 'O-', 'AB+', 'A-'])[i % 6 + 1],
+       (ARRAY['Ninguna', 'Ninguna', 'Movilidad reducida', 'Ninguna', 'Discapacidad visual', 'Ninguna'])[i % 6 + 1],
+       '0414-' || lpad((5500000 + i * 137)::text, 7, '0')
+  FROM generate_series(1, 24) i,
+       LATERAL (SELECT ARRAY['María', 'José', 'Carlos', 'Andreína', 'Luis', 'Yusmary', 'Pedro', 'Gabriela', 'Rafael', 'Daniela', 'Miguel', 'Valentina'] AS n,
+                       ARRAY['Rodríguez', 'González', 'Pérez', 'Hernández', 'Martínez', 'Ramírez', 'Mendoza', 'Salazar', 'Rojas', 'Figueroa', 'Silva', 'Contreras'] AS a) x
+ON CONFLICT DO NOTHING;
+
+INSERT INTO completa (id_visitante, id_estado, id_municipio, id_ruta, fecha_hora_inicio, fecha_hora_fin)
+SELECT v.id_visitante, r.id_estado, r.id_municipio, r.id_ruta, t.ts, t.ts + make_interval(mins => r.duracion_estimada)
+  FROM visitante v
+  JOIN ruta r ON (v.id_visitante + r.id_ruta) % 3 = 0
+ CROSS JOIN LATERAL (SELECT timestamp '2026-09-01 08:00'
+                            + ((v.id_visitante * 7 + r.id_ruta * 11) % 80) * interval '1 day'
+                            + (r.id_ruta % 4) * interval '1 hour' AS ts) t
+ WHERE v.nro_doc_visitante ~ '^(26[0-9]{6}|PA00[0-9]{4})$'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO pasa_por (id_visitante, id_estado, id_municipio, id_parroquia, id_hito, fecha_hora_paso)
+SELECT c.id_visitante, i.id_estado_hito, i.id_municipio_hito, i.id_parroquia, i.id_hito,
+       c.fecha_hora_inicio + (i.orden_recorrido - 1) * (c.fecha_hora_fin - c.fecha_hora_inicio) / n.k::float8
+  FROM completa c
+  JOIN visitante v ON v.id_visitante = c.id_visitante AND v.nro_doc_visitante ~ '^(26[0-9]{6}|PA00[0-9]{4})$'
+  JOIN incluye i ON (i.id_estado_ruta, i.id_municipio_ruta, i.id_ruta) = (c.id_estado, c.id_municipio, c.id_ruta)
+ CROSS JOIN LATERAL (SELECT count(*) AS k FROM incluye x
+                      WHERE (x.id_estado_ruta, x.id_municipio_ruta, x.id_ruta) = (c.id_estado, c.id_municipio, c.id_ruta)) n
+ON CONFLICT DO NOTHING;
+
+INSERT INTO evaluacion (codigo_resena, calificacion, seguridad_percibida, fecha_emision, opinion, marca_verificada_recorr,
+                        id_visitante, id_estado_ruta, id_municipio_ruta, id_ruta)
+SELECT 'RES-' || lpad((100 + row_number() OVER (ORDER BY c.id_visitante, c.id_ruta))::text, 4, '0'),
+       (ARRAY[3, 3, 4, 4, 4, 5, 5])[(c.id_visitante + c.id_ruta * 3) % 7 + 1],
+       (ARRAY[3, 4, 4, 4, 5, 5, 5])[(c.id_visitante * 2 + c.id_ruta) % 7 + 1],
+       c.fecha_hora_fin::date + 1,
+       (ARRAY['Recorrido bien organizado y con buena señalización.', 'Los hitos se disfrutan mucho; conviene llevar agua.',
+              'Excelente para ir en familia, tramos cómodos.', 'Muy buena narración histórica del guía.',
+              'Algunos tramos requieren calzado adecuado.', 'Seguro durante el día; recomiendo salir temprano.'])[(c.id_visitante + c.id_ruta) % 6 + 1],
+       TRUE, c.id_visitante, c.id_estado, c.id_municipio, c.id_ruta
+  FROM completa c
+  JOIN visitante v ON v.id_visitante = c.id_visitante AND v.nro_doc_visitante ~ '^(26[0-9]{6}|PA00[0-9]{4})$'
+ WHERE (c.id_visitante * 3 + c.id_ruta) % 5 < 3
+ON CONFLICT DO NOTHING;
+
+INSERT INTO incidencia (fecha_deteccion, hora_deteccion, fecha_estimada_resolucion, narrativa, estado_incidencia, nivel_de_severidad,
+                        id_reportante, id_estado, id_municipio, id_parroquia, id_hito,
+                        rif_institucion_verifica, fecha_de_verificacion, rif_institucion_cierra, fecha_cierre)
+SELECT d.f, time '08:30' + (h.k % 6) * interval '1 hour',
+       CASE e.s WHEN 'activo' THEN date '2026-12-20' + h.k::int ELSE d.f + 15 END,
+       (ARRAY['Trabajos de restauración que limitan el acceso.', 'Falla del suministro eléctrico en el recinto.',
+              'Derrumbe parcial en el sendero de acceso.', 'Cierre temporal por manifestación en la zona.',
+              'Deterioro de la señalización del hito.'])[h.k % 5 + 1],
+       e.s, (ARRAY['bajo', 'medio', 'crítico'])[h.k % 3 + 1],
+       rp.ids[1 + h.k % cardinality(rp.ids)], h.id_estado, h.id_municipio, h.id_parroquia, h.id_hito,
+       CASE WHEN e.s = 'preliminar' THEN NULL ELSE ins.rif END, CASE WHEN e.s = 'preliminar' THEN NULL ELSE d.f + 1 END,
+       CASE WHEN e.s = 'resuelto' THEN ins.rif END, CASE WHEN e.s = 'resuelto' THEN d.f + 6 END
+  FROM (SELECT *, row_number() OVER (ORDER BY id_estado, id_municipio, id_parroquia, id_hito) AS k FROM hito) h
+ CROSS JOIN LATERAL (SELECT date '2026-10-01' + h.k::int AS f) d
+ CROSS JOIN LATERAL (SELECT (ARRAY['preliminar', 'activo', 'resuelto'])[(h.k / 2) % 3 + 1] AS s) e
+ CROSS JOIN (SELECT array_agg(id_reportante ORDER BY id_reportante) AS ids FROM reportante) rp
+ CROSS JOIN (SELECT min(rif_institucion) AS rif FROM institucion) ins
+ WHERE h.k % 2 = 0 AND h.k <= 16
+   AND NOT EXISTS (SELECT 1 FROM incidencia x WHERE x.fecha_deteccion = d.f AND x.id_hito = h.id_hito);
+
 COMMIT;

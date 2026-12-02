@@ -1,0 +1,14 @@
+{
+    "name": "rv-01-ficha-hito",
+    "engine": "handlebars",
+    "recipe": "chrome-pdf",
+    "creationDate": {
+        "$$date": 1796181601867
+    },
+    "modificationDate": {
+        "$$date": 1796181601867
+    },
+    "shortid": "Kfld1aU",
+    "_id": "z2YS1oSRhruNI8T5",
+    "$entitySet": "templates"
+}

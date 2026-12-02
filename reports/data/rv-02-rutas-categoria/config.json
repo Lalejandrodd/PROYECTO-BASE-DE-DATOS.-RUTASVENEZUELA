@@ -1,0 +1,14 @@
+{
+    "name": "rv-02-rutas-categoria",
+    "engine": "handlebars",
+    "recipe": "chrome-pdf",
+    "creationDate": {
+        "$$date": 1796181601881
+    },
+    "modificationDate": {
+        "$$date": 1796181601881
+    },
+    "shortid": "dDmOAVj",
+    "_id": "SQGdarPbtXkNqrSY",
+    "$entitySet": "templates"
+}

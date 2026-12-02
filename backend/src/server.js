@@ -1,11 +1,14 @@
 import app from './app.js';
 import { env } from './config/env.js';
 import { initPool, closePool } from './config/db.js';
+import { sincronizarImagenesHitos } from './utils/imagenes.js';
 
 async function main() {
   try {
     await initPool();
     console.log('Conectado a PostgreSQL');
+    // Sincroniza en segundo plano las imágenes de hitos nuevos vía API de Wikimedia Commons
+    sincronizarImagenesHitos();
   } catch (err) {
     console.warn('BD no disponible, la API arranca sin conexión:', err.message);
   }

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8" /><title>RV-09 - Certificado de Recorrido Patrimonial</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #0E1410; margin: 28px; font-size: 12px; }
+    header { border-bottom: 3px solid #F06318; padding-bottom: 10px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: baseline; }
+    .brand { font-weight: 700; font-size: 18px; color: #1E3322; letter-spacing: 0.04em; }
+    .code { background: #1E3322; color: #F5ECE1; padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+    h1 { font-size: 20px; margin: 0 0 6px; color: #1E3322; }
+    h2 { font-size: 14px; margin: 16px 0 8px; color: #1E3322; border-left: 3px solid #F06318; padding-left: 8px; }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .kpi { background: #F5ECE1; padding: 8px 10px; border-radius: 6px; }
+    .kpi small { display: block; font-size: 10px; color: #555; text-transform: uppercase; }
+    .kpi strong { font-size: 13px; color: #0E1410; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; font-size: 11px; }
+    th { background: #1E3322; color: #F5ECE1; }
+    tr:nth-child(even) td { background: #faf6f0; }
+    footer { margin-top: 24px; font-size: 10px; color: #777; text-align: center; border-top: 1px solid #eee; padding-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">RUTASVENEZUELA</span>
+    <span class="code">RV-09</span>
+  </header>
+  <h1>Certificado de Recorrido Patrimonial</h1>
+  
+    <div class="kpis">
+      <div class="kpi"><small>Visitante</small><strong>{{recorrido.nombre_visitante}}</strong></div>
+      <div class="kpi"><small>Ruta completada</small><strong>{{recorrido.nombre_ruta}}</strong></div>
+      <div class="kpi"><small>Territorio</small><strong>{{recorrido.nombre_municipio}}, {{recorrido.nombre_estado}}</strong></div>
+      <div class="kpi"><small>Inicio</small><strong>{{recorrido.fecha_hora_inicio}}</strong></div>
+      <div class="kpi"><small>Fin</small><strong>{{recorrido.fecha_hora_fin}}</strong></div>
+      <div class="kpi"><small>Duración real</small><strong>{{recorrido.duracion_real_min}} min</strong></div>
+    </div>
+  
+  <footer>RutasVenezuela · Sistema de Rutas Turísticas y Culturales de Venezuela</footer>
+</body>
+</html>

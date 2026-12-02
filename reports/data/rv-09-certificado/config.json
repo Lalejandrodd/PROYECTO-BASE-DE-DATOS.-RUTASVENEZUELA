@@ -1,0 +1,14 @@
+{
+    "name": "rv-09-certificado",
+    "engine": "handlebars",
+    "recipe": "chrome-pdf",
+    "creationDate": {
+        "$$date": 1796181601929
+    },
+    "modificationDate": {
+        "$$date": 1796181601929
+    },
+    "shortid": "fF5lyt1",
+    "_id": "584P0BY5qKJoQo3d",
+    "$entitySet": "templates"
+}

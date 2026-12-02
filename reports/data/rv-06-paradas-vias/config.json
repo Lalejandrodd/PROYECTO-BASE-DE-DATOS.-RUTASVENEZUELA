@@ -1,0 +1,14 @@
+{
+    "name": "rv-06-paradas-vias",
+    "engine": "handlebars",
+    "recipe": "chrome-pdf",
+    "creationDate": {
+        "$$date": 1796181601910
+    },
+    "modificationDate": {
+        "$$date": 1796181601910
+    },
+    "shortid": "3UfKxpP",
+    "_id": "vQIa9mBh7UXmakjb",
+    "$entitySet": "templates"
+}

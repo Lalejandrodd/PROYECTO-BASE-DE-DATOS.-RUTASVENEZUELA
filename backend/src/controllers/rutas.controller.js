@@ -1,6 +1,6 @@
 // backend/src/controllers/rutas.controller.js
 import { query, withTransaction } from '../config/db.js';
-import { asyncHandler, ok, created, badRequest, conflict } from '../utils/http.js';
+import { asyncHandler, ok, created, badRequest, conflict, notFoundError, idCompuesto } from '../utils/http.js';
 import { enriquecerRutas } from '../utils/imagenes.js';
 
 export const getRutas = asyncHandler(async (req, res) => {
@@ -20,11 +20,8 @@ export const getRutas = asyncHandler(async (req, res) => {
            CASE WHEN rf.id_ruta IS NOT NULL THEN 'Fija' ELSE 'Dinámica' END AS tipo,
            rf.guia_curador,
            COALESCE(
-             (SELECT array_agg(DISTINCT rdp.preferencias_de_transporte)
-                FROM ruta_dinamica_preferencias rdp
-               WHERE rdp.id_estado = r.id_estado
-                 AND rdp.id_municipio = r.id_municipio
-                 AND rdp.id_ruta = r.id_ruta),
+             array_agg(DISTINCT rdp.preferencias_de_transporte)
+               FILTER (WHERE rdp.preferencias_de_transporte IS NOT NULL),
              '{}'
            ) AS preferencias,
            COALESCE(
@@ -49,6 +46,7 @@ export const getRutas = asyncHandler(async (req, res) => {
       JOIN municipio m USING (id_estado, id_municipio)
       LEFT JOIN ruta_fija rf     USING (id_estado, id_municipio, id_ruta)
       LEFT JOIN ruta_dinamica rd USING (id_estado, id_municipio, id_ruta)
+      LEFT JOIN ruta_dinamica_preferencias rdp USING (id_estado, id_municipio, id_ruta)
       LEFT JOIN incluye i        ON  i.id_estado_ruta = r.id_estado
                                  AND i.id_municipio_ruta = r.id_municipio
                                  AND i.id_ruta = r.id_ruta
@@ -168,4 +166,90 @@ export const createRuta = asyncHandler(async (req, res) => {
   });
 
   created(res, result);
+});
+
+export const updateRuta = asyncHandler(async (req, res) => {
+  const [ie, im, ir] = idCompuesto(req.params.id, 3, 'id de ruta');
+  const {
+    nombre_ruta, duracion_estimada, nivel_dificultad, mejor_horario_inicio,
+    guia_curador, preferencias_de_transporte, hitos,
+  } = req.body;
+
+  const updated = await withTransaction(async (client) => {
+    const { rows: [row] } = await client.query(`
+      UPDATE ruta
+         SET nombre_ruta          = COALESCE($4, nombre_ruta),
+             duracion_estimada    = COALESCE($5, duracion_estimada),
+             nivel_dificultad     = COALESCE($6, nivel_dificultad),
+             mejor_horario_inicio = COALESCE($7, mejor_horario_inicio)
+       WHERE id_estado = $1 AND id_municipio = $2 AND id_ruta = $3
+       RETURNING *
+    `, [
+      ie, im, ir,
+      nombre_ruta?.trim() ?? null,
+      duracion_estimada !== undefined ? Number(duracion_estimada) : null,
+      nivel_dificultad ?? null,
+      mejor_horario_inicio ?? null,
+    ]);
+
+    if (!row) throw notFoundError('Ruta no encontrada.');
+
+    if (guia_curador !== undefined) {
+      await client.query(
+        'UPDATE ruta_fija SET guia_curador = $4 WHERE id_estado = $1 AND id_municipio = $2 AND id_ruta = $3',
+        [ie, im, ir, guia_curador]
+      );
+    }
+
+    if (Array.isArray(preferencias_de_transporte)) {
+      await client.query(
+        'DELETE FROM ruta_dinamica_preferencias WHERE id_estado = $1 AND id_municipio = $2 AND id_ruta = $3',
+        [ie, im, ir]
+      );
+      for (const pref of preferencias_de_transporte) {
+        await client.query(
+          'INSERT INTO ruta_dinamica_preferencias (id_estado, id_municipio, id_ruta, preferencias_de_transporte) VALUES ($1,$2,$3,$4)',
+          [ie, im, ir, pref]
+        );
+      }
+    }
+
+    if (Array.isArray(hitos) && hitos.length > 0) {
+      const sorted = [...hitos].sort((a, b) => Number(a.orden_recorrido) - Number(b.orden_recorrido));
+      const h1 = sorted[0];
+      if (Number(h1.id_estado) !== ie || Number(h1.id_municipio) !== im) {
+        throw badRequest('El hito de orden 1 debe pertenecer al municipio de origen (RR3).');
+      }
+      await client.query(
+        'DELETE FROM incluye WHERE id_estado_ruta = $1 AND id_municipio_ruta = $2 AND id_ruta = $3',
+        [ie, im, ir]
+      );
+      for (let idx = 0; idx < sorted.length; idx++) {
+        const h = sorted[idx];
+        if (Number(h.orden_recorrido) !== idx + 1) {
+          throw badRequest('La secuencia de hitos debe ser consecutiva 1..k sin huecos (RR2).');
+        }
+        await client.query(`
+          INSERT INTO incluye (id_estado_ruta, id_municipio_ruta, id_ruta, orden_recorrido,
+                               id_estado_hito, id_municipio_hito, id_parroquia, id_hito)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+        `, [ie, im, ir, Number(h.orden_recorrido),
+            Number(h.id_estado), Number(h.id_municipio), Number(h.id_parroquia), Number(h.id_hito)]);
+      }
+    }
+
+    return row;
+  });
+
+  ok(res, updated);
+});
+
+export const deleteRuta = asyncHandler(async (req, res) => {
+  const [ie, im, ir] = idCompuesto(req.params.id, 3, 'id de ruta');
+  const { rowCount } = await query(
+    'DELETE FROM ruta WHERE id_estado = $1 AND id_municipio = $2 AND id_ruta = $3',
+    [ie, im, ir]
+  );
+  if (rowCount === 0) throw notFoundError('Ruta no encontrada.');
+  ok(res, { eliminado: true, id: req.params.id });
 });

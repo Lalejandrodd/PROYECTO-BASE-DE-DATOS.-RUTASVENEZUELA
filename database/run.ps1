@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Ejecuta en orden los scripts SQL de RutasVenezuela (00 a 13) sobre PostgreSQL.
+  Ejecuta en orden los scripts SQL de RutasVenezuela (00 a 14) sobre PostgreSQL.
 .EXAMPLE
   npm run db:setup
   .\database\run.ps1 -PgUser postgres -PgPort 5432
@@ -43,7 +43,7 @@ Write-Host "==> 00_roles_y_bd.sql (superusuarios y BD '$PgDb')..." -ForegroundCo
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $scripts = Get-ChildItem -Path $dir -Filter "*.sql" |
-           Where-Object { $_.Name -match '^(0[1-9]|1[0-3])_.*\.sql$' } |
+           Where-Object { $_.Name -match '^(0[1-9]|1[0-4])_.*\.sql$' } |
            Sort-Object Name
 
 foreach ($s in $scripts) {
