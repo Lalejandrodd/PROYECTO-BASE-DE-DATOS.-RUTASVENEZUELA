@@ -1,0 +1,82 @@
+{{!-- Plantilla jsreport RC-01: Rendimiento de experiencias promocionales | Autor: Andrés E. Gil B. (Equipo 9) --}}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{meta.codigo}} — {{meta.titulo}}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #0E1410; font-size: 10.5px; line-height: 1.45; }
+    .header { background: #1E3322; color: #FAF5EE; padding: 14px 18px; border-radius: 10px; border-bottom: 4px solid #F06318; margin-bottom: 12px; }
+    .header__top { display: flex; justify-content: space-between; font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; color: #E9C59F; }
+    .header h1 { margin: 4px 0; font-size: 17px; color: #fff; }
+    .header p { margin: 0; font-size: 10.5px; color: #F5ECE1; }
+    .kpis { display: table; width: 100%; border-spacing: 8px 0; margin: 0 -8px 12px; }
+    .kpi { display: table-cell; background: #FAF5EE; border: 1px solid #E9C59F; border-radius: 8px; padding: 9px 11px; width: 25%; }
+    .kpi__label { display: block; font-size: 9px; text-transform: uppercase; color: #526158; font-weight: bold; }
+    .kpi__val { display: block; font-size: 15px; font-weight: bold; color: #1E3322; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+    th { background: #F5ECE1; color: #1E3322; text-align: left; padding: 7px 6px; font-size: 9.5px; border-bottom: 2px solid #1E3322; }
+    td { padding: 7px 6px; border-bottom: 1px solid #e6dfd5; }
+    tr:nth-child(even) td { background: #fcfaf7; }
+    .footer { margin-top: 14px; padding-top: 8px; border-top: 1px solid #E9C59F; font-size: 9px; color: #526158; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header__top">
+      <span>RutasVenezuela · {{meta.codigo}} · {{meta.rol}}</span>
+      <span>Generado: {{meta.generado_en}}</span>
+    </div>
+    <h1>{{meta.titulo}}</h1>
+    <p>Actor: <strong>{{meta.actor}}</strong> · Filtros: {{filtros.resumen}}</p>
+  </header>
+
+  <section class="kpis">
+    {{#each kpis}}
+      <div class="kpi">
+        <span class="kpi__label">{{label}}</span>
+        <span class="kpi__val">{{value}}</span>
+      </div>
+    {{/each}}
+  </section>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Experiencia promocional</th>
+        <th>Estado</th>
+        <th>Credenciales vendidas</th>
+        <th>Beneficiarios</th>
+        <th>% Ocupación</th>
+        <th>Ingreso bruto (Bs.)</th>
+        <th>Descuento otorgado (Bs.)</th>
+        <th>Tasa canje</th>
+        <th>Tasa cancelación</th>
+        <th>Calif. ruta</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#each filas}}
+        <tr>
+          <td><strong>{{titulo_exper_promo}}</strong></td>
+          <td>{{estado_calculado}}</td>
+          <td>{{credenciales_vendidas}}</td>
+          <td>{{beneficiarios}} / {{cupo_maximo}}</td>
+          <td><strong>{{ocupacion_pct}}%</strong></td>
+          <td><strong>{{ingreso_bruto}}</strong></td>
+          <td>{{descuento_otorgado}}</td>
+          <td>{{tasa_canje_pct}}%</td>
+          <td>{{tasa_cancelacion_pct}}%</td>
+          <td>{{calificacion_ruta}} / 5</td>
+        </tr>
+      {{/each}}
+    </tbody>
+  </table>
+
+  <footer class="footer">
+    <span>RutasVenezuela · UCAB Equipo 9 · Autor: Andrés E. Gil B.</span>
+    <span>{{meta.codigo}}</span>
+  </footer>
+</body>
+</html>

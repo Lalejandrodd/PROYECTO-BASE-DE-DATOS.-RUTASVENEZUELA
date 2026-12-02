@@ -1,7 +1,10 @@
-// Rutas protegidas y estados de carga, error y vacío | Autor: Andrés Gil (Equipo 9)
+// Rutas protegidas por sesión y rol | Autor: Andrés Gil (Equipo 9)
 
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { StatusFeedback } from '../feedback/StatusFeedback';
+
+export { StatusFeedback };
 
 export function ProtectedRoute({ children, allowedRoles }) {
   const { user, isAuthenticated } = useAuth();
@@ -19,33 +22,17 @@ export function ProtectedRoute({ children, allowedRoles }) {
           title="Acceso restringido por rol"
           message={`Tu sesión actual es de «${user.rolLabel}» (${user.pg_role}). Esta vista requiere uno de los siguientes roles: ${allowedRoles.join(', ')}.`}
         />
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.75rem' }}>
+          <Link to="/panel" className="btn btn--forest btn--sm">
+            <span className="icon">dashboard</span> Ir a Mi Panel
+          </Link>
+          <Link to="/iniciar-sesion" className="btn btn--outline btn--sm">
+            <span className="icon">switch_account</span> Cambiar de cuenta o rol
+          </Link>
+        </div>
       </div>
     );
   }
 
   return children;
-}
-
-export function StatusFeedback({ type = 'empty', title, message, onRetry }) {
-  const icons = {
-    loading: 'hourglass_top',
-    error: 'error',
-    empty: 'inbox',
-    success: 'check_circle',
-  };
-
-  return (
-    <div className={`status-box status-box--${type}`} role={type === 'error' ? 'alert' : 'status'}>
-      <span className="icon status-box__icon">{icons[type] ?? 'info'}</span>
-      <div className="status-box__body">
-        {title && <h3 className="status-box__title">{title}</h3>}
-        {message && <p className="status-box__msg">{message}</p>}
-      </div>
-      {onRetry && (
-        <button type="button" className="btn btn--outline btn--sm" onClick={onRetry}>
-          Reintentar
-        </button>
-      )}
-    </div>
-  );
 }

@@ -1,0 +1,80 @@
+/* Estilos de estados de carga, error, éxito y vacío | Autor: Andrés Gil (Equipo 9) */
+
+.rv-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.95rem;
+  padding: 1rem 1.25rem;
+  border-radius: 16px;
+  margin-bottom: 1.1rem;
+  font-size: 0.92rem;
+}
+
+.rv-status--error {
+  background: rgba(185, 28, 28, 0.09);
+  border: 1px solid rgba(185, 28, 28, 0.35);
+  color: #7f1d1d;
+}
+
+.rv-status--success {
+  background: rgba(30, 51, 34, 0.11);
+  border: 1px solid rgba(30, 51, 34, 0.35);
+  color: var(--c-forest);
+}
+
+.rv-status--loading,
+.rv-status--empty {
+  background: rgba(233, 197, 159, 0.28);
+  border: 1px solid rgba(233, 197, 159, 0.85);
+  color: var(--c-ink);
+}
+
+.rv-status__icon {
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.rv-status__icon.is-spinning {
+  animation: rv-spin 1.6s linear infinite;
+}
+
+.rv-status__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.rv-status__title {
+  margin: 0 0 0.15rem;
+  font-size: 0.97rem;
+  color: inherit;
+}
+
+.rv-status__msg {
+  margin: 0;
+  font-size: 0.88rem;
+  opacity: 0.9;
+}
+
+.rv-status__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+@keyframes rv-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .rv-status {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

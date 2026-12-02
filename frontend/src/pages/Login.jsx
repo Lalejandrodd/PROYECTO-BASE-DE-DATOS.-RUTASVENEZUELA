@@ -3,9 +3,10 @@
 // de actores y validaciones de formato de la Primera Entrega (RU6, RU7, RU8, R28, R23, R31).
 
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
-import { CUENTAS_DEMO, useAuth } from '../context/AuthContext';
+import { authApi } from '../api/andresApi';
+import { useAuth } from '../context/AuthContext';
 import { StatusFeedback } from '../components/auth/ProtectedRoute';
 import logoPrincipal from '../assets/rv-logo-principal.svg';
 import '../styles/auth.css';
@@ -20,6 +21,7 @@ const ROLES_LOGIN = [
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, isAuthenticated, login, logout } = useAuth();
 
   const [rol, setRol] = useState('visitante');
@@ -32,7 +34,7 @@ export default function Login() {
   const [rif, setRif] = useState('J-30123456-7');
   const [adminUser, setAdminUser] = useState('ADMIN-RV-01');
 
-  const [password, setPassword] = useState('RutasVzla2026*');
+  const [password, setPassword] = useState('demo1234');
   const [showPass, setShowPass] = useState(false);
   const [recordarme, setRecordarme] = useState(true);
 
@@ -45,7 +47,8 @@ export default function Login() {
     setErrorMsg('');
     setSuccessMsg('');
     if (nuevoRol === 'comercio_aliado') setRif('J-30123456-7');
-    if (nuevoRol === 'institucion') setRif('G-20000002-5');
+    if (nuevoRol === 'institucion') setRif('G-20000001-0');
+    setPassword(nuevoRol === 'administrador' ? 'admin1234' : 'demo1234');
   };
 
   const validarIdentificador = () => {
@@ -71,7 +74,7 @@ export default function Login() {
     return null;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
@@ -82,35 +85,42 @@ export default function Login() {
       return;
     }
 
-    setLoading(true);
-    setTimeout(() => {
-      const baseDemo = CUENTAS_DEMO[rol];
-      const sesion = {
-        ...baseDemo,
-        ...(rol === 'visitante' && {
-          tipo_doc_visitante: tipoDoc,
-          nro_doc_visitante: nroDoc.trim(),
-          identificador: `${tipoDoc === 'cédula' ? 'Cédula' : 'Pasaporte'} · ${nroDoc.trim()}`,
-        }),
-        ...(rol === 'guia' && {
-          nro_rtn: nroRtn.trim(),
-          licencia: licencia.trim(),
-          identificador: `${nroRtn.trim()} · ${licencia.trim()}`,
-        }),
-        ...((rol === 'comercio_aliado' || rol === 'institucion') && {
-          identificador: `RIF · ${rif.trim()}`,
-        }),
-        ...(rol === 'administrador' && {
-          identificador: adminUser.trim(),
-        }),
-      };
+    const payload = {
+      rol,
+      password,
+      ...(rol === 'visitante' && {
+        tipo_doc_visitante: tipoDoc,
+        nro_doc_visitante: nroDoc.trim(),
+      }),
+      ...(rol === 'guia' && {
+        nro_rtn: nroRtn.trim(),
+        licencia: licencia.trim(),
+      }),
+      ...(rol === 'comercio_aliado' && {
+        rif_comercio_aliado: rif.trim(),
+      }),
+      ...(rol === 'institucion' && {
+        rif_institucion: rif.trim(),
+      }),
+      ...(rol === 'administrador' && {
+        codigo_admin: adminUser.trim(),
+      }),
+    };
 
-      login(sesion);
-      setLoading(false);
+    setLoading(true);
+    try {
+      const res = await authApi.login(payload);
+      login(res.user, res.token);
       setSuccessMsg(
-        `Sesión iniciada como ${sesion.nombre} (${sesion.rolLabel} → Rol BD: ${sesion.pg_role}).`
+        `Sesión iniciada como ${res.user.nombre} (${res.user.rolLabel} → Rol BD: ${res.user.pg_role}).`
       );
-    }, 350);
+      const dest = location.state?.from || '/panel';
+      navigate(dest, { replace: true });
+    } catch (apiErr) {
+      setErrorMsg(apiErr.message || 'Credenciales inválidas o error de conexión con el backend.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -123,14 +133,23 @@ export default function Login() {
               <span className="badge badge--warn">{user.rolLabel}</span>{' '}
               <small style={{ opacity: 0.85 }}>({user.identificador} · {user.pg_role})</small>
             </div>
-            <div style={{ display: 'flex', gap: '.6rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem' }}>
               <button
                 type="button"
                 className="btn btn--sm"
-                onClick={() => navigate('/rutas')}
+                onClick={() => navigate('/panel')}
               >
-                Ir a explorar rutas
+                Ir a Mi Panel
               </button>
+              <Link to="/credenciales" className="btn btn--ghost btn--sm">
+                Credenciales
+              </Link>
+              <Link to="/incidencias" className="btn btn--ghost btn--sm">
+                Incidencias
+              </Link>
+              <Link to="/resenas" className="btn btn--ghost btn--sm">
+                Reseñas
+              </Link>
               <button
                 type="button"
                 className="btn btn--ghost btn--sm"
@@ -384,7 +403,8 @@ export default function Login() {
               <strong>Regla del sistema (RF-05 / RU6–RU8):</strong> El
               identificador cambia según el rol elegido: Visitante (tipo y
               número de documento), Guía (número RTN y código de licencia),
-              Comercio aliado e Institución (RIF).
+              Comercio aliado e Institución (RIF). Cuentas demo en BD:{' '}
+              <code>demo1234</code> (actores) y <code>admin1234</code> (<code>ADMIN-RV-01</code>).
             </div>
 
             <div className="auth-footer-links">

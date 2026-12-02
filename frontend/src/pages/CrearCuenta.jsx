@@ -3,8 +3,9 @@
 // y los formularios completos con todas las columnas y restricciones de R27, R28-R30, R23 y R31.
 
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
+import { authApi } from '../api/andresApi';
 import { useAuth } from '../context/AuthContext';
 import { StatusFeedback } from '../components/auth/ProtectedRoute';
 import '../styles/auth.css';
@@ -53,14 +54,16 @@ const ESPECIALIDADES_SUGERIDAS = [
 const IDIOMAS_SUGERIDOS = ['español', 'inglés', 'francés', 'portugués', 'alemán', 'italiano'];
 
 export default function CrearCuenta() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialRol = searchParams.get('rol') || null;
-  const { login } = useAuth();
+  const { user, token, login } = useAuth();
 
   // Si es null muestra la pantalla "Crear cuenta — Únete a RutasVenezuela" con los 4 botones del mockup
   const [actorActivo, setActorActivo] = useState(initialRol);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   // R27 VISITANTE (RF-01)
   const [visitanteForm, setVisitanteForm] = useState({
@@ -120,7 +123,7 @@ export default function CrearCuenta() {
   const toggleItemEnLista = (lista, item) =>
     lista.includes(item) ? lista.filter((x) => x !== item) : [...lista, item];
 
-  const handleSubmitVisitante = (e) => {
+  const handleSubmitVisitante = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
@@ -150,27 +153,39 @@ export default function CrearCuenta() {
       return;
     }
 
-    login({
-      rol: 'visitante',
-      rolLabel: 'Visitante',
-      tipo_doc_visitante: visitanteForm.tipo_doc_visitante,
-      nro_doc_visitante: visitanteForm.nro_doc_visitante.trim(),
-      identificador: `${visitanteForm.tipo_doc_visitante} · ${visitanteForm.nro_doc_visitante.trim()}`,
-      nombre: `${visitanteForm.nombres_visitante.trim()} ${visitanteForm.apellidos_visitante.trim()}`,
-      pais_de_origen: visitanteForm.pais_de_origen,
-      idioma_nativo: visitanteForm.idioma_nativo,
-      grupo_sanguineo: visitanteForm.grupo_sanguineo,
-      accesibilidad_visitante: visitanteForm.accesibilidad_visitante,
-      telefono_visitante: visitanteForm.telefono_visitante,
-      pg_role: 'rol_visitante',
-    });
+    setSubmitting(true);
+    try {
+      const res = await authApi.register({
+        rol: 'visitante',
+        tipo_doc_visitante: visitanteForm.tipo_doc_visitante,
+        nro_doc_visitante: visitanteForm.nro_doc_visitante.trim(),
+        nombres_visitante: visitanteForm.nombres_visitante.trim(),
+        apellidos_visitante: visitanteForm.apellidos_visitante.trim(),
+        pais_de_origen: visitanteForm.pais_de_origen.trim(),
+        idioma_nativo: visitanteForm.idioma_nativo.trim(),
+        grupo_sanguineo: visitanteForm.grupo_sanguineo,
+        accesibilidad_visitante: visitanteForm.accesibilidad_visitante.trim() || 'ninguna',
+        telefono_visitante: visitanteForm.telefono_visitante.trim(),
+        password: visitanteForm.password,
+      });
 
-    setSuccessMsg(
-      'Cuenta de visitante registrada y activada correctamente (RF-01 · Tabla R27 VISITANTE).'
-    );
+      if (res.token && res.user) {
+        login(res.user, res.token);
+        navigate('/panel', { replace: true });
+        return;
+      }
+
+      setSuccessMsg(
+        'Cuenta de visitante registrada y activada en PostgreSQL (RF-01 · Tabla R27 VISITANTE).'
+      );
+    } catch (err) {
+      setErrorMsg(err.message || 'No se pudo registrar el visitante.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleSubmitGuia = (e) => {
+  const handleSubmitGuia = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
@@ -196,12 +211,31 @@ export default function CrearCuenta() {
       return;
     }
 
-    setSuccessMsg(
-      `Solicitud de registro de guía (${guiaForm.nro_rtn} · ${guiaForm.licencia}) enviada (RF-02). La cuenta queda en estado «Pendiente» hasta aprobación del Administrador.`
-    );
+    setSubmitting(true);
+    try {
+      await authApi.register({
+        rol: 'guia',
+        nro_rtn: guiaForm.nro_rtn.trim(),
+        licencia: guiaForm.licencia.trim(),
+        acreditacion: guiaForm.acreditacion.trim(),
+        zona: guiaForm.zona.trim(),
+        anos_de_trayectoria: Number(guiaForm.anos_de_trayectoria),
+        tarifa_horaria: Number(guiaForm.tarifa_horaria),
+        especialidades: guiaForm.especialidades,
+        idiomas: guiaForm.idiomas,
+        password: guiaForm.password,
+      });
+      setSuccessMsg(
+        `Solicitud de registro de guía (${guiaForm.nro_rtn} · ${guiaForm.licencia}) guardada en PostgreSQL (RF-02). La cuenta queda en estado «Pendiente» hasta aprobación del Administrador.`
+      );
+    } catch (err) {
+      setErrorMsg(err.message || 'No se pudo registrar la solicitud de guía.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleSubmitComercio = (e) => {
+  const handleSubmitComercio = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
@@ -231,15 +265,41 @@ export default function CrearCuenta() {
       return;
     }
 
-    setSuccessMsg(
-      `Solicitud del comercio aliado «${comercioForm.razon_social}» (${comercioForm.rif_comercio_aliado}) registrada (RF-03). Queda «Pendiente» de aprobación.`
-    );
+    setSubmitting(true);
+    try {
+      await authApi.register({
+        rol: 'comercio_aliado',
+        rif_comercio_aliado: comercioForm.rif_comercio_aliado.trim(),
+        razon_social: comercioForm.razon_social.trim(),
+        categoria_comercio_aliado: comercioForm.categoria_comercio_aliado,
+        aforo: Number(comercioForm.aforo),
+        nro_permiso_sanitario: comercioForm.nro_permiso_sanitario.trim(),
+        hora_apertura_comercio_aliado: comercioForm.hora_apertura_comercio_aliado,
+        hora_cierre_comercio_aliado: comercioForm.hora_cierre_comercio_aliado,
+        cuenta_bancaria: comercioForm.cuenta_bancaria.trim(),
+        password: comercioForm.password,
+      });
+      setSuccessMsg(
+        `Solicitud del comercio aliado «${comercioForm.razon_social}» (${comercioForm.rif_comercio_aliado}) guardada en PostgreSQL (RF-03). Queda «Pendiente» de aprobación.`
+      );
+    } catch (err) {
+      setErrorMsg(err.message || 'No se pudo registrar la solicitud del comercio aliado.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleSubmitInstitucion = (e) => {
+  const handleSubmitInstitucion = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
+
+    if (user?.rol !== 'administrador' || !token) {
+      setErrorMsg(
+        'RF-04: El alta de instituciones públicas requiere sesión activa de Administrador (ADMIN-RV-01). Inicia sesión como administrador e inténtalo nuevamente.'
+      );
+      return;
+    }
 
     if (
       !institucionForm.rif_institucion.trim() ||
@@ -250,10 +310,32 @@ export default function CrearCuenta() {
       setErrorMsg('Todos los campos oficiales de la institución (R31) son obligatorios.');
       return;
     }
+    if (!institucionForm.password || institucionForm.password.length < 6) {
+      setErrorMsg('La contraseña inicial debe tener al menos 6 caracteres.');
+      return;
+    }
 
-    setSuccessMsg(
-      `Institución «${institucionForm.denominacion_oficial}» (${institucionForm.rif_institucion}) registrada exitosamente (RF-04 · Tabla R31 INSTITUCION).`
-    );
+    setSubmitting(true);
+    try {
+      await authApi.registerInstitucion(
+        {
+          rif_institucion: institucionForm.rif_institucion.trim(),
+          denominacion_oficial: institucionForm.denominacion_oficial.trim(),
+          nivel_de_competencia: institucionForm.nivel_de_competencia,
+          funcionario_designado: institucionForm.funcionario_designado.trim(),
+          decreto_de_adscripcion: institucionForm.decreto_de_adscripcion.trim(),
+          password: institucionForm.password,
+        },
+        token
+      );
+      setSuccessMsg(
+        `Institución «${institucionForm.denominacion_oficial}» (${institucionForm.rif_institucion}) registrada en PostgreSQL (RF-04 · Tabla R31 INSTITUCION).`
+      );
+    } catch (err) {
+      setErrorMsg(err.message || 'No se pudo registrar la institución pública.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -602,8 +684,8 @@ export default function CrearCuenta() {
                   >
                     Volver
                   </button>
-                  <button type="submit" className="btn auth-submit-btn">
-                    Crear cuenta de visitante
+                  <button type="submit" className="btn auth-submit-btn" disabled={submitting}>
+                    {submitting ? 'Registrando...' : 'Crear cuenta de visitante'}
                   </button>
                 </div>
               </form>
@@ -819,8 +901,8 @@ export default function CrearCuenta() {
                   >
                     Volver
                   </button>
-                  <button type="submit" className="btn auth-submit-btn">
-                    Enviar solicitud de guía
+                  <button type="submit" className="btn auth-submit-btn" disabled={submitting}>
+                    {submitting ? 'Enviando solicitud...' : 'Enviar solicitud de guía'}
                   </button>
                 </div>
               </form>
@@ -1035,8 +1117,8 @@ export default function CrearCuenta() {
                   >
                     Volver
                   </button>
-                  <button type="submit" className="btn auth-submit-btn">
-                    Enviar solicitud de comercio
+                  <button type="submit" className="btn auth-submit-btn" disabled={submitting}>
+                    {submitting ? 'Enviando solicitud...' : 'Enviar solicitud de comercio'}
                   </button>
                 </div>
               </form>
@@ -1175,8 +1257,8 @@ export default function CrearCuenta() {
                   >
                     Volver
                   </button>
-                  <button type="submit" className="btn auth-submit-btn">
-                    Registrar institución
+                  <button type="submit" className="btn auth-submit-btn" disabled={submitting}>
+                    {submitting ? 'Registrando institución...' : 'Registrar institución'}
                   </button>
                 </div>
               </form>

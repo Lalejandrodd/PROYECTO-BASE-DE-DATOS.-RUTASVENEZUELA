@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import Home from './pages/Home';
 import Rutas from './pages/Rutas';
 import RutaNueva from './pages/RutaNueva';
@@ -13,6 +14,11 @@ import Transporte from './pages/Transporte';               // Lilian
 import GestionTransporte from './pages/GestionTransporte'; // Lilian
 import Experiencias from './pages/Experiencias';           // Lilian
 import ExperienciaNueva from './pages/ExperienciaNueva';   // Lilian
+import MiPanel from './pages/MiPanel';                     // Andrés
+import Incidencias from './pages/Incidencias';             // Andrés
+import Resenas from './pages/Resenas';                     // Andrés
+import Credenciales from './pages/Credenciales';           // Andrés
+import ReportesAndres from './pages/ReportesAndres';       // Andrés
 
 export default function App() {
   return (
@@ -32,7 +38,76 @@ export default function App() {
         <Route path="/transporte/gestion" element={<GestionTransporte />} />
         <Route path="/experiencias" element={<Experiencias />} />
         <Route path="/experiencias/nueva" element={<ExperienciaNueva />} />
-        {/* Las demás pantallas específicas se agregarán sobre esta base compartida */}
+
+        {/* Rutas del Módulo 4 + Actores (Andrés Gil) */}
+        <Route
+          path="/panel"
+          element={
+            <ProtectedRoute>
+              <MiPanel key="resumen" initialTab="resumen" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/pasaporte"
+          element={
+            <ProtectedRoute>
+              <MiPanel key="pasaporte" initialTab="pasaporte" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/mi-perfil"
+          element={
+            <ProtectedRoute>
+              <MiPanel key="perfil" initialTab="perfil" />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/incidencias" element={<Incidencias key="alertas" initialTab="alertas" />} />
+        <Route path="/reportar-incidencia" element={<Incidencias key="reportar" initialTab="reportar" />} />
+        <Route path="/resenas" element={<Resenas />} />
+        <Route
+          path="/credenciales"
+          element={
+            <ProtectedRoute>
+              <Credenciales key="mis-credenciales" initialTab="mis-credenciales" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/validar-credencial"
+          element={
+            <ProtectedRoute allowedRoles={['guia', 'comercio_aliado', 'administrador']}>
+              <Credenciales key="validar" initialTab="validar" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/mis-reportes"
+          element={
+            <ProtectedRoute allowedRoles={['guia', 'comercio_aliado', 'administrador']}>
+              <ReportesAndres />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/guia/reportes"
+          element={
+            <ProtectedRoute allowedRoles={['guia', 'administrador']}>
+              <ReportesAndres />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/comercio/reportes"
+          element={
+            <ProtectedRoute allowedRoles={['comercio_aliado', 'administrador']}>
+              <ReportesAndres />
+            </ProtectedRoute>
+          }
+        />
+
         <Route path="*" element={<Home />} />
       </Routes>
     </AuthProvider>

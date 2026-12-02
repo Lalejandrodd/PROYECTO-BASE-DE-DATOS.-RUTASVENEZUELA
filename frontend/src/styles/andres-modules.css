@@ -1,0 +1,259 @@
+/* ==========================================================================
+   Estilos Modulares del Bloque de Andrés (Panel, Pasaporte, Incidencias,
+   Reseñas y Credenciales) | Autor: Andrés Gil (Equipo 9)
+   ========================================================================== */
+
+/* Sidebar enriquecido (PanelShell) */
+.panel-role-pill {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(233, 197, 159, 0.18);
+  color: var(--c-sand);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.panel-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.72rem 0.95rem;
+  border-radius: 12px;
+  color: var(--c-sand);
+  font: 600 0.93rem var(--font);
+  transition: background 0.2s, color 0.2s;
+}
+
+.panel-nav-link:hover,
+.panel-nav-link.active {
+  background: rgba(233, 197, 159, 0.16);
+  color: #fff;
+}
+
+.panel-nav-link.active .icon {
+  color: var(--c-orange);
+}
+
+.panel-switcher {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(233, 197, 159, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.panel-switcher label {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--c-sand);
+  opacity: 0.85;
+}
+
+.panel-switcher select {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(233, 197, 159, 0.35);
+  background: rgba(14, 20, 16, 0.45);
+  color: var(--c-sand-soft);
+  font: 600 0.85rem var(--font);
+}
+
+/* Cabecera de bienvenida del Panel (como "Mi panel" en diseno-ui-mockups.jpg) */
+.welcome-hero {
+  display: grid;
+  grid-template-columns: 1.4fr 0.9fr;
+  gap: 1.25rem;
+  align-items: center;
+  padding: 1.5rem 1.75rem;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid rgba(233, 197, 159, 0.75);
+  margin-bottom: 1.5rem;
+}
+
+.welcome-hero__img {
+  width: 100%;
+  height: 125px;
+  object-fit: cover;
+  border-radius: 14px;
+}
+
+/* Grilla de KPIs */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.kpi-card {
+  background: #fff;
+  border: 1px solid rgba(233, 197, 159, 0.7);
+  border-radius: 16px;
+  padding: 1.05rem 1.15rem;
+}
+
+.kpi-card__label {
+  display: block;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(14, 20, 16, 0.62);
+  font-weight: 700;
+}
+
+.kpi-card__value {
+  display: block;
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: var(--c-forest);
+  line-height: 1.2;
+  margin-top: 0.25rem;
+}
+
+/* Grid 2 columnas dentro del panel o formularios laterales */
+.two-col-panel {
+  display: grid;
+  grid-template-columns: 1.15fr 0.95fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+/* Plan card en Mi Panel */
+.plan-row {
+  display: grid;
+  grid-template-columns: 96px 1fr auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.95rem 1.1rem;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid rgba(233, 197, 159, 0.75);
+}
+
+.plan-row img {
+  width: 96px;
+  height: 70px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+/* Badges de severidad para Incidencias */
+.sev-bajo {
+  background: rgba(30, 51, 34, 0.14);
+  color: var(--c-forest);
+}
+
+.sev-medio {
+  background: rgba(240, 99, 24, 0.16);
+  color: #b5450b;
+}
+
+.sev-critico {
+  background: rgba(185, 28, 28, 0.16);
+  color: #991b1b;
+}
+
+/* Flujo institucional de 3 etapas (W23) */
+.inst-steps {
+  display: grid;
+  gap: 1rem;
+}
+
+.inst-step {
+  padding: 1rem 1.15rem;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid rgba(14, 20, 16, 0.12);
+}
+
+.inst-step h4 {
+  margin: 0 0 0.65rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--c-forest);
+}
+
+/* Selector interactivo de estrellas (W24) */
+.star-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.star-btn {
+  border: 0;
+  background: transparent;
+  padding: 0.15rem;
+  cursor: pointer;
+  color: rgba(14, 20, 16, 0.25);
+  transition: transform 0.15s, color 0.15s;
+}
+
+.star-btn.is-on {
+  color: var(--c-orange);
+}
+
+.star-btn:hover {
+  transform: scale(1.15);
+}
+
+/* Tarjeta destacada de credencial QR */
+.pass-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.35rem 1.6rem;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #fff 0%, var(--c-sand-soft) 100%);
+  border: 1px solid rgba(233, 197, 159, 0.9);
+  margin-bottom: 1.5rem;
+}
+
+.pass-hero__code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--c-forest);
+}
+
+.qr-grid-pattern {
+  width: 82px;
+  height: 82px;
+  border-radius: 12px;
+  padding: 6px;
+  background: #fff;
+  border: 2px solid var(--c-ink);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.qr-grid-pattern span {
+  border-radius: 2px;
+  background: var(--c-ink);
+}
+
+.qr-grid-pattern span.is-light {
+  background: transparent;
+}
+
+@media (max-width: 920px) {
+  .welcome-hero,
+  .two-col-panel,
+  .plan-row {
+    grid-template-columns: 1fr;
+  }
+}
