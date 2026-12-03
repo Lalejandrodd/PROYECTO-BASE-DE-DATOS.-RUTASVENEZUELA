@@ -75,6 +75,16 @@ export const authApi = {
     api('/auth/password', { method: 'PATCH', body, token }),
   deactivateMe: (token) => api('/auth/me', { method: 'DELETE', token }),
   listGuias: async () => asArray(await api('/auth/guias')),
+  listCuentas: (filtros = {}, token) => api(`/auth/cuentas${qs(filtros)}`, { token }),
+  updateEstadoCuenta: (rol, identificador, estado, token) =>
+    api(
+      `/auth/cuentas/${encodeURIComponent(rol)}/${encodeURIComponent(identificador)}/estado`,
+      { method: 'PATCH', body: { estado }, token }
+    ),
+  listAuditoria: (filtros = {}, token) => api(`/auth/auditoria${qs(filtros)}`, { token }),
+  sincronizarVigencias: (token) =>
+    api('/auth/auditoria/sincronizar', { method: 'POST', token }),
+  vistasSeguridad: (token) => api('/auth/vistas-seguridad', { token }),
 };
 
 export const incidenciasApi = {

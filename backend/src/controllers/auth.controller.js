@@ -58,3 +58,18 @@ export const listGuias = asyncHandler(async (_req, res) => {
   const data = await authService.listGuias();
   res.json({ data });
 });
+
+export const listAuditTrail = asyncHandler(async (req, res) => {
+  const result = await authService.listAuditTrail(req.query);
+  res.json(result);
+});
+
+export const sincronizarVigenciasCursor = asyncHandler(async (_req, res) => {
+  const result = await authService.sincronizarVigenciasCursor();
+  res.json(result);
+});
+
+export const getSecurityViewsOverview = asyncHandler(async (req, res) => {
+  const result = await authService.getSecurityViewsOverview(req.user);
+  res.json(result);
+});

@@ -263,6 +263,8 @@ GRANT EXECUTE ON PROCEDURE sp_andres_verificar_incidencia(INTEGER, VARCHAR, BOOL
 GRANT EXECUTE ON PROCEDURE sp_andres_prorrogar_incidencia(INTEGER, DATE, VARCHAR) TO rol_institucion;
 GRANT EXECUTE ON PROCEDURE sp_andres_cerrar_incidencia(INTEGER, VARCHAR, DATE) TO rol_institucion;
 GRANT EXECUTE ON FUNCTION fn_andres_vencer_incidencias() TO rol_institucion;
+GRANT EXECUTE ON FUNCTION fn_andres_calcular_estado_vigencia_incidencia(INTEGER) TO rol_institucion;
+GRANT EXECUTE ON PROCEDURE sp_andres_sincronizar_vigencias_cursor(INTEGER, INTEGER) TO rol_institucion;
 
 
 -- 3.6. rol_administrador: Administración integral del catálogo y cuentas, respetando bloqueo RF-67
@@ -274,29 +276,87 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO rol_administrador;
 GRANT EXECUTE ON ALL PROCEDURES IN SCHEMA public TO rol_administrador;
 
 
+-- 3.7. Vistas de seguridad por rol (Págs. 1 y 7 Clases.pdf) — aplicado DESPUÉS de GRANTS generales
+REVOKE ALL ON TABLE
+    v_andres_visitantes_publico,
+    v_andres_alertas_activas_publico,
+    v_andres_evaluaciones_publico,
+    v_andres_credenciales_validador,
+    v_andres_audit_trail_admin
+FROM PUBLIC, rol_invitado, rol_visitante, rol_guia, rol_comercio, rol_institucion, rol_administrador;
+
+GRANT SELECT ON TABLE
+    v_andres_alertas_activas_publico,
+    v_andres_evaluaciones_publico
+TO rol_invitado, rol_visitante, rol_guia, rol_comercio, rol_institucion, rol_administrador;
+
+GRANT SELECT ON TABLE
+    v_andres_visitantes_publico,
+    v_andres_credenciales_validador
+TO rol_guia, rol_comercio, rol_institucion, rol_administrador;
+
+GRANT SELECT ON TABLE
+    v_andres_audit_trail_admin
+TO rol_administrador;
+
+
+-- 3.8. Compatibilidad con vistas y rutinas de Luis (14_views_indices_plpgsql_luis.sql) si están presentes
+DO $$
+BEGIN
+    IF to_regclass('public.v_hitos_publico') IS NOT NULL THEN
+        EXECUTE 'GRANT SELECT ON TABLE v_hitos_publico, v_rutas_publico, v_anclajes_ar, v_recorridos_resumen TO rol_invitado, rol_visitante, rol_guia, rol_comercio, rol_institucion, rol_administrador';
+    END IF;
+    IF to_regprocedure('public.fn_distancia_3d_metros(numeric,numeric,numeric,numeric,numeric,numeric)') IS NOT NULL THEN
+        EXECUTE 'GRANT EXECUTE ON FUNCTION fn_distancia_3d_metros(NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC) TO rol_visitante, rol_guia, rol_institucion, rol_administrador';
+    END IF;
+    IF to_regprocedure('public.fn_promedio_ruta(integer,integer,integer)') IS NOT NULL THEN
+        EXECUTE 'GRANT EXECUTE ON FUNCTION fn_promedio_ruta(INTEGER, INTEGER, INTEGER) TO rol_visitante, rol_guia, rol_institucion, rol_administrador';
+    END IF;
+    IF to_regprocedure('public.sp_iniciar_recorrido(integer,integer,integer,integer)') IS NOT NULL THEN
+        EXECUTE 'GRANT EXECUTE ON PROCEDURE sp_iniciar_recorrido(INTEGER, INTEGER, INTEGER, INTEGER) TO rol_visitante, rol_administrador';
+    END IF;
+    IF to_regprocedure('public.sp_finalizar_recorrido(integer,integer,integer,integer,timestamp without time zone)') IS NOT NULL THEN
+        EXECUTE 'GRANT EXECUTE ON PROCEDURE sp_finalizar_recorrido(INTEGER, INTEGER, INTEGER, INTEGER, TIMESTAMP) TO rol_visitante, rol_administrador';
+    END IF;
+END
+$$;
+
+
 -- ============================================================================
--- SECCIÓN 4: CUENTAS DE USUARIO (LOGIN) — ENTORNO ACADÉMICO LOCAL
+-- SECCIÓN 4: CUENTAS DE USUARIO (LOGIN) SIN PRIVILEGIOS DBA Y BLINDAJE DE seguridad
 -- ============================================================================
 
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_invitado') THEN
-        CREATE ROLE usr_invitado LOGIN PASSWORD 'rv_invitado_dev';
+        CREATE ROLE usr_invitado LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'rv_invitado_dev';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_visitante_demo') THEN
-        CREATE ROLE usr_visitante_demo LOGIN PASSWORD 'rv_visitante_dev';
+        CREATE ROLE usr_visitante_demo LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'rv_visitante_dev';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_guia_demo') THEN
-        CREATE ROLE usr_guia_demo LOGIN PASSWORD 'rv_guia_dev';
+        CREATE ROLE usr_guia_demo LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'rv_guia_dev';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_comercio_demo') THEN
-        CREATE ROLE usr_comercio_demo LOGIN PASSWORD 'rv_comercio_dev';
+        CREATE ROLE usr_comercio_demo LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'rv_comercio_dev';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_institucion_demo') THEN
-        CREATE ROLE usr_institucion_demo LOGIN PASSWORD 'rv_institucion_dev';
+        CREATE ROLE usr_institucion_demo LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'rv_institucion_dev';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_admin_rv') THEN
-        CREATE ROLE usr_admin_rv LOGIN PASSWORD 'rv_admin_dev';
+        CREATE ROLE usr_admin_rv LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'rv_admin_dev';
+    END IF;
+    -- Usuario gestor para crear usuarios con privilegios restringidos (Pág. 7 Clases.pdf)
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_gestor_accesos') THEN
+        CREATE ROLE usr_gestor_accesos LOGIN NOSUPERUSER NOCREATEDB CREATEROLE NOREPLICATION PASSWORD 'rv_gestor_roles_dev';
+    ELSE
+        ALTER ROLE usr_gestor_accesos NOSUPERUSER NOCREATEDB CREATEROLE NOREPLICATION PASSWORD 'rv_gestor_roles_dev';
+    END IF;
+    -- Usuario operativo de la aplicación web SIN privilegios de DBA/SUPERUSER (Pág. 7 Clases.pdf)
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_app_rv') THEN
+        CREATE ROLE usr_app_rv LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD 'rv_app_restringido_2026';
+    ELSE
+        ALTER ROLE usr_app_rv NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD 'rv_app_restringido_2026';
     END IF;
 END
 $$;
@@ -307,6 +367,38 @@ GRANT rol_guia          TO usr_guia_demo;
 GRANT rol_comercio      TO usr_comercio_demo;
 GRANT rol_institucion   TO usr_institucion_demo;
 GRANT rol_administrador TO usr_admin_rv;
+
+-- El usuario operativo de la app puede asumir cualquiera de los 6 roles funcionales mediante SET LOCAL ROLE
+GRANT rol_invitado, rol_visitante, rol_guia, rol_comercio, rol_institucion, rol_administrador
+   TO usr_app_rv;
+
+-- Blindaje estricto del esquema seguridad: cero acceso directo a cuenta_usuario ni auditoria_operaciones
+REVOKE ALL ON SCHEMA seguridad FROM
+    PUBLIC, rol_invitado, rol_visitante, rol_guia, rol_comercio, rol_institucion, rol_administrador, usr_app_rv, usr_gestor_accesos;
+REVOKE ALL ON ALL TABLES IN SCHEMA seguridad FROM
+    PUBLIC, rol_invitado, rol_visitante, rol_guia, rol_comercio, rol_institucion, rol_administrador, usr_app_rv, usr_gestor_accesos;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA seguridad FROM
+    PUBLIC, rol_invitado, rol_visitante, rol_guia, rol_comercio, rol_institucion, rol_administrador, usr_app_rv, usr_gestor_accesos;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA seguridad FROM
+    PUBLIC, rol_invitado, rol_visitante, rol_guia, rol_comercio, rol_institucion, usr_gestor_accesos;
+REVOKE ALL ON ALL PROCEDURES IN SCHEMA seguridad FROM
+    PUBLIC, rol_invitado, rol_visitante, rol_guia, rol_comercio, rol_institucion, usr_gestor_accesos;
+
+GRANT USAGE ON SCHEMA seguridad TO rol_administrador, usr_app_rv;
+
+GRANT EXECUTE ON FUNCTION
+    seguridad.fn_obtener_cuenta_login(VARCHAR, VARCHAR),
+    seguridad.fn_obtener_cuenta_publica(VARCHAR, VARCHAR),
+    seguridad.fn_listar_cuentas_usuario(VARCHAR, VARCHAR, VARCHAR)
+TO rol_administrador, usr_app_rv;
+
+GRANT EXECUTE ON PROCEDURE
+    seguridad.sp_registrar_cuenta_usuario(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR),
+    seguridad.sp_registrar_acceso_usuario(VARCHAR, VARCHAR),
+    seguridad.sp_cambiar_clave_usuario(VARCHAR, VARCHAR, VARCHAR),
+    seguridad.sp_actualizar_estado_cuenta(VARCHAR, VARCHAR, VARCHAR),
+    seguridad.sp_eliminar_cuenta_usuario(VARCHAR, VARCHAR)
+TO rol_administrador, usr_app_rv;
 
 
 -- ============================================================================
@@ -324,6 +416,10 @@ COMMENT ON ROLE rol_comercio IS
 COMMENT ON ROLE rol_institucion IS
     'Autor: Andrés E. Gil B. (Equipo 9) | Rol institucional: observatorio RI-01..09, estados operativos (RF-22, RF-31, RF-37) y verificación/prórroga/cierre de incidencias.';
 COMMENT ON ROLE rol_administrador IS
-    'Autor: Andrés E. Gil B. (Equipo 9) | Rol de administración integral sobre catálogo, moderación y cuentas, sujeto a RF-67 en credencial_de_acceso.';
+    'Autor: Andrés E. Gil B. (Equipo 9) | Rol de administración integral sobre catálogo, Audit Trail y cuentas, sujeto a RF-67 en credencial_de_acceso.';
+COMMENT ON ROLE usr_app_rv IS
+    'Autor: Andrés E. Gil B. (Equipo 9) | Cuenta operativa de la aplicación Express SIN SUPERUSER (no-DBA), con acceso controlado a seguridad mediante rutinas SECURITY DEFINER.';
+COMMENT ON ROLE usr_gestor_accesos IS
+    'Autor: Andrés E. Gil B. (Equipo 9) | Cuenta administrativa restringida con CREATEROLE y NOSUPERUSER para aprovisionamiento de usuarios.';
 
 COMMIT;
