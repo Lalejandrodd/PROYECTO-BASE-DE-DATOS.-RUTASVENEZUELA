@@ -149,6 +149,9 @@ describe('API HTTP Express — Auth, Roles y Reglas (sin BD)', () => {
     assert.equal(delCredRes.status, 403);
     const delCredBody = await delCredRes.json();
     assert.match(delCredBody.error?.message ?? delCredBody.error, /RF-67/);
+
+    const noAuthAuditRes = await fetch(`${baseUrl}/auth/auditoria`);
+    assert.equal(noAuthAuditRes.status, 401);
   });
 
   it('POST /api/incidencias sin token responde 401 y verificar como visitante responde 403', async () => {
@@ -165,6 +168,11 @@ describe('API HTTP Express — Auth, Roles y Reglas (sin BD)', () => {
       id_visitante: 1,
       pg_role: 'rol_visitante',
     });
+
+    const forbiddenAuditRes = await fetch(`${baseUrl}/auth/auditoria`, {
+      headers: { Authorization: `Bearer ${visitorToken}` },
+    });
+    assert.equal(forbiddenAuditRes.status, 403);
 
     const forbiddenRes = await fetch(`${baseUrl}/incidencias/1/verificar`, {
       method: 'PATCH',

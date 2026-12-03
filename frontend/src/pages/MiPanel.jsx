@@ -407,6 +407,348 @@ function PerfilTab({ user, token, updateUser, logout, navigate }) {
   );
 }
 
+const ESTADOS_CUENTA = ['Activa', 'Pendiente', 'Suspendida', 'Rechazada', 'Baja'];
+const OPERACIONES_AUDITORIA = [
+  '',
+  'LOGIN',
+  'INSERT',
+  'UPDATE',
+  'DELETE',
+  'PASSWORD',
+  'ESTADO_CUENTA',
+  'CURSOR_SYNC',
+];
+
+function SeguridadAdminTab({ token }) {
+  const [operacionFiltro, setOperacionFiltro] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
+  const [state, setState] = useState({
+    loading: true,
+    error: '',
+    cuentas: [],
+    auditoria: [],
+    vistasInfo: null,
+  });
+  const [feedback, setFeedback] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [updatingKey, setUpdatingKey] = useState('');
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let cancelled = false;
+
+    async function load() {
+      setState((prev) => ({ ...prev, loading: true, error: '' }));
+      try {
+        const [cuentasRes, auditRes, vistasRes] = await Promise.all([
+          authApi.listCuentas({ limit: 50, sort: 'rol', dir: 'ASC' }, token),
+          authApi.listAuditoria(
+            {
+              limit: 30,
+              ...(operacionFiltro ? { operacion: operacionFiltro } : {}),
+            },
+            token
+          ),
+          authApi.vistasSeguridad(token),
+        ]);
+        if (cancelled) return;
+        setState({
+          loading: false,
+          error: '',
+          cuentas: cuentasRes?.data ?? [],
+          auditoria: auditRes?.data ?? [],
+          vistasInfo: vistasRes ?? null,
+        });
+      } catch (err) {
+        if (cancelled) return;
+        setState((prev) => ({
+          ...prev,
+          loading: false,
+          error: err.message || 'No se pudo cargar el módulo de seguridad y auditoría.',
+        }));
+      }
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, operacionFiltro, reloadTick]);
+
+  const handleSincronizarCursor = async () => {
+    setSyncing(true);
+    setFeedback(null);
+    try {
+      const res = await authApi.sincronizarVigencias(token);
+      setFeedback({ type: 'success', msg: res.mensaje });
+      setReloadTick((t) => t + 1);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        msg: err.message || 'No se pudo ejecutar sp_andres_sincronizar_vigencias_cursor.',
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleEstadoCuenta = async (cuenta, nuevoEstado) => {
+    if (!nuevoEstado || nuevoEstado === cuenta.estado) return;
+    const key = `${cuenta.rol}::${cuenta.identificador}`;
+    setUpdatingKey(key);
+    setFeedback(null);
+    try {
+      await authApi.updateEstadoCuenta(cuenta.rol, cuenta.identificador, nuevoEstado, token);
+      setFeedback({
+        type: 'success',
+        msg: `Estado de ${cuenta.identificador} actualizado a ${nuevoEstado} en seguridad.cuenta_usuario.`,
+      });
+      setReloadTick((t) => t + 1);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        msg: err.message || 'No se pudo actualizar el estado de la cuenta.',
+      });
+    } finally {
+      setUpdatingKey('');
+    }
+  };
+
+  if (state.loading) {
+    return (
+      <LoadingState message="Consultando cuentas cifradas, vistas de seguridad y Audit Trail en PostgreSQL..." />
+    );
+  }
+
+  if (state.error) {
+    return (
+      <ErrorState
+        title="No se pudo cargar Seguridad y Auditoría BD"
+        message={state.error}
+        onRetry={() => setReloadTick((t) => t + 1)}
+      />
+    );
+  }
+
+  return (
+    <>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '1rem',
+          marginBottom: '1rem',
+        }}
+      >
+        <div>
+          <h1 style={{ fontSize: '1.65rem', marginBottom: '.25rem' }}>
+            Seguridad Lógica y Audit Trail (PostgreSQL)
+          </h1>
+          <p style={{ margin: 0, color: 'rgba(14,20,16,.7)' }}>
+            Conexión no-DBA: <strong>{state.vistasInfo?.sessionUser ?? 'usr_app_rv'}</strong> · Rol
+            activo: <strong>{state.vistasInfo?.activePgRole ?? 'rol_administrador'}</strong>
+          </p>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem' }}>
+          <button
+            type="button"
+            className="btn btn--forest btn--sm"
+            disabled={syncing}
+            onClick={handleSincronizarCursor}
+          >
+            <span className="icon">sync</span>
+            {syncing ? 'Ejecutando cursor...' : 'Sincronizar vigencias con Cursor PL/pgSQL'}
+          </button>
+          <button
+            type="button"
+            className="btn btn--outline btn--sm"
+            onClick={() => setReloadTick((t) => t + 1)}
+          >
+            <span className="icon">refresh</span> Actualizar
+          </button>
+        </div>
+      </div>
+
+      {feedback && (
+        <StatusFeedback
+          type={feedback.type}
+          title={feedback.type === 'success' ? 'Operación verificada en PostgreSQL' : 'Error'}
+          message={feedback.msg}
+        />
+      )}
+
+      {/* Vistas de seguridad habilitadas para el rol activo */}
+      <h2 style={{ fontSize: '1.15rem', marginBottom: '.65rem' }}>
+        Vistas de seguridad por rol (`v_andres_*`)
+      </h2>
+      <div className="table-card" style={{ marginBottom: '1.5rem' }}>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Vista</th>
+                <th>Propósito</th>
+                <th>Acceso para rol activo</th>
+                <th>Filas visibles</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(state.vistasInfo?.views ?? []).map((v) => (
+                <tr key={v.nombre}>
+                  <td>
+                    <code>{v.nombre}</code>
+                  </td>
+                  <td>{v.descripcion}</td>
+                  <td>
+                    <span className={`badge ${v.autorizada ? 'badge--ok' : 'badge--warn'}`}>
+                      {v.autorizada ? 'Autorizada' : 'Bloqueada (42501)'}
+                    </span>
+                  </td>
+                  <td>{v.autorizada ? v.registros : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Cuentas en seguridad.cuenta_usuario */}
+      <h2 style={{ fontSize: '1.15rem', marginBottom: '.65rem' }}>
+        Cuentas protegidas (`seguridad.cuenta_usuario`, claves cifradas con scrypt)
+      </h2>
+      <div className="table-card" style={{ marginBottom: '1.5rem' }}>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Nombre</th>
+                <th>Rol App / BD</th>
+                <th>Estado</th>
+                <th>Último acceso</th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.cuentas.map((c) => {
+                const key = `${c.rol}::${c.identificador}`;
+                return (
+                  <tr key={key}>
+                    <td>
+                      <code>{c.identificador}</code>
+                    </td>
+                    <td>{c.nombre}</td>
+                    <td>
+                      {c.rol} · <code>{c.pg_role}</code>
+                    </td>
+                    <td>
+                      <select
+                        className="input-field"
+                        style={{ minWidth: '130px', padding: '.3rem .5rem' }}
+                        aria-label={`Estado de ${c.identificador}`}
+                        value={c.estado}
+                        disabled={updatingKey === key}
+                        onChange={(e) => handleEstadoCuenta(c, e.target.value)}
+                      >
+                        {ESTADOS_CUENTA.map((est) => (
+                          <option key={est} value={est}>
+                            {est}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>{c.ultimoAcceso ? fmtDateTime(c.ultimoAcceso) : 'Sin registro'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Audit Trail */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '.75rem',
+          marginBottom: '.65rem',
+        }}
+      >
+        <h2 style={{ fontSize: '1.15rem', margin: 0 }}>
+          Audit Trail en vivo (`v_andres_audit_trail_admin`)
+        </h2>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+          <label htmlFor="audit-op-filter" style={{ fontSize: '.88rem' }}>
+            Operación:
+          </label>
+          <select
+            id="audit-op-filter"
+            className="input-field"
+            style={{ width: 'auto', padding: '.3rem .65rem' }}
+            value={operacionFiltro}
+            onChange={(e) => setOperacionFiltro(e.target.value)}
+          >
+            <option value="">Todas</option>
+            {OPERACIONES_AUDITORIA.filter(Boolean).map((op) => (
+              <option key={op} value={op}>
+                {op}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {state.auditoria.length === 0 ? (
+        <EmptyState
+          title="Sin eventos en el filtro seleccionado"
+          message="Cambia el filtro de operación o ejecuta una acción sobre cuentas, incidencias o credenciales."
+        />
+      ) : (
+        <div className="table-card">
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Fecha / Hora</th>
+                  <th>Operación</th>
+                  <th>Tabla</th>
+                  <th>Clave</th>
+                  <th>Usuario / Rol BD</th>
+                  <th>Resumen</th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.auditoria.map((ev) => (
+                  <tr key={ev.id_evento}>
+                    <td>{fmtDateTime(ev.fecha_hora)}</td>
+                    <td>
+                      <span className="badge badge--ok">{ev.operacion}</span>
+                    </td>
+                    <td>
+                      <code>{ev.esquema_tabla}</code>
+                    </td>
+                    <td>
+                      <code>{ev.clave_registro}</code>
+                    </td>
+                    <td>
+                      {ev.usuario_app ?? ev.usuario_bd} · <code>{ev.rol_ejecucion}</code>
+                    </td>
+                    <td>{ev.resumen_cambio}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 const EMPTY_PASAPORTE = {
   kpis: { rutasCompletadas: 0, hitosVisitados: 0, estadosVisitados: 0 },
   recorridos: [],
@@ -543,13 +885,24 @@ export default function MiPanel({ initialTab = 'resumen' }) {
             >
               Mi perfil (W05)
             </button>
+            {user?.rol === 'administrador' && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'seguridad'}
+                className={`tab-btn${tab === 'seguridad' ? ' is-active' : ''}`}
+                onClick={() => setTab('seguridad')}
+              >
+                Seguridad y Auditoría BD
+              </button>
+            )}
           </div>
 
-          {tab !== 'perfil' && loading && (
+          {tab !== 'perfil' && tab !== 'seguridad' && loading && (
             <LoadingState message="Consultando tu resumen, pasaporte y credenciales en PostgreSQL..." />
           )}
 
-          {tab !== 'perfil' && !loading && error && (
+          {tab !== 'perfil' && tab !== 'seguridad' && !loading && error && (
             <ErrorState title="No se pudo cargar Mi Panel" message={error} onRetry={handleRetry} />
           )}
 
@@ -857,6 +1210,11 @@ export default function MiPanel({ initialTab = 'resumen' }) {
               logout={logout}
               navigate={navigate}
             />
+          )}
+
+          {/* SUBVISTA 4: SEGURIDAD Y AUDITORÍA BD (Solo Administrador) */}
+          {tab === 'seguridad' && user?.rol === 'administrador' && (
+            <SeguridadAdminTab token={token} />
           )}
         </PanelShell>
       </div>

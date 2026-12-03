@@ -812,4 +812,693 @@ COMMENT ON PROCEDURE sp_andres_cancelar_credencial(VARCHAR, INTEGER) IS
 COMMENT ON FUNCTION fn_andres_vencer_credenciales() IS
     'Autor: Andrés E. Gil B. (Equipo 9) | RF-66 / RC4: Pasa automáticamente a vencido las credenciales emitidas cuya fecha de visita expiró.';
 
+
+-- ============================================================================
+-- SECCIÓN 6: ESQUEMA PROTEGIDO seguridad (CUENTAS CIFRADAS Y AUDIT TRAIL)
+-- Autor: Andrés E. Gil B. (C.I. 29.851.688) | Cobertura: Cifrado de claves, Audit Log / Trail, Trigger WHEN
+-- ============================================================================
+
+CREATE SCHEMA IF NOT EXISTS seguridad;
+
+-- Tabla protegida de credenciales [Usuario | Clave cifrada | Rol] (Pág. 7 Clases.pdf)
+CREATE TABLE IF NOT EXISTS seguridad.cuenta_usuario (
+    usuario         VARCHAR(80)  NOT NULL,
+    clave_cifrada   VARCHAR(255) NOT NULL
+        CONSTRAINT ck_seguridad_clave_scrypt CHECK (clave_cifrada ~ '^[0-9a-f]{32}:[0-9a-f]{128}$'),
+    rol             VARCHAR(25)  NOT NULL
+        CONSTRAINT ck_seguridad_rol_app CHECK (rol IN ('visitante', 'guia', 'comercio_aliado', 'institucion', 'administrador')),
+    rol_bd          VARCHAR(30)  NOT NULL
+        CONSTRAINT ck_seguridad_rol_bd CHECK (rol_bd IN ('rol_visitante', 'rol_guia', 'rol_comercio', 'rol_institucion', 'rol_administrador')),
+    nombre_mostrar  VARCHAR(160) NOT NULL,
+    estado_cuenta   VARCHAR(15)  NOT NULL DEFAULT 'Activa'
+        CONSTRAINT ck_seguridad_estado_cuenta CHECK (estado_cuenta IN ('Activa', 'Pendiente', 'Suspendida', 'Rechazada', 'Baja')),
+    fecha_registro  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ultimo_acceso   TIMESTAMP,
+    PRIMARY KEY (usuario, rol)
+);
+
+-- Bitácora inmutable de auditoría (Audit Log / Audit Trail, Pág. 9 Clases.pdf)
+CREATE TABLE IF NOT EXISTS seguridad.auditoria_operaciones (
+    id_evento       BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    fecha_hora      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    usuario_bd      VARCHAR(60)  NOT NULL DEFAULT SESSION_USER,
+    rol_ejecucion   VARCHAR(60)  NOT NULL DEFAULT CURRENT_USER,
+    usuario_app     VARCHAR(80),
+    rol_app         VARCHAR(25),
+    esquema_tabla   VARCHAR(80)  NOT NULL,
+    operacion       VARCHAR(20)  NOT NULL
+        CONSTRAINT ck_auditoria_operacion CHECK (operacion IN ('INSERT', 'UPDATE', 'DELETE', 'LOGIN', 'PASSWORD', 'ESTADO_CUENTA', 'CURSOR_SYNC')),
+    clave_registro  VARCHAR(120) NOT NULL,
+    resumen_cambio  VARCHAR(500) NOT NULL
+);
+
+-- Semilla inicial de las 18 cuentas con hash scrypt (salt 16B + clave derivada 64B)
+INSERT INTO seguridad.cuenta_usuario (usuario, clave_cifrada, rol, rol_bd, nombre_mostrar, estado_cuenta)
+VALUES
+    ('cédula:18456321', '0835c1c71e4ab300d884f2d426e7a7ef:bd223c32632b3df264fabab8d0a9bf2f274340e32d0d3f44217218e503b16c8ca41daf49c04f918a6757689087e470285de97dc0c65c04c7d096da99d2f8a247', 'visitante', 'rol_visitante', 'María Fernanda Rodríguez Pérez', 'Activa'),
+    ('cédula:21789456', '24fe92a04afaef0954db5cd5d42da308:68343f8d7add8467019f05d48581dac61d746af895a786af6f0244d6e1e49e2aa27b3d0f5e485e066c487bbea90d6d433e097bd9d70465920ec57a442e9cc656', 'visitante', 'rol_visitante', 'José Gregorio Salazar Mora', 'Activa'),
+    ('pasaporte:12345678', '9f9c27fca1521a08534006f9e6efb00c:48664ce241a5add506d3dbf2a0cdd35d8a9ed099fd8b0799406f44a78d3504e5fb3177409370b6c79b75facbf586101fd2a77bba61f0ed0ee16d995a41dd6b48', 'visitante', 'rol_visitante', 'Emma Johnson', 'Activa'),
+    ('pasaporte:XK987654', 'e2f05b37eb1cf23de373b570584cee2a:c049eacdfe8bc6c15bd9a4af5142d837ddeef1bd039743a5778acb969b083da33c853c3fabcf1dd0c075c9da8334cda0e2a2940c4168b65e357f6c50327b3086', 'visitante', 'rol_visitante', 'Pierre Dubois', 'Activa'),
+    ('cédula:24123987', 'd21f72376ec0257312534d1822898756:5f9dcd119b2fe1cf821cd98c04a2c5005ddd0ce24e8f0290a8c210ebe66f93ed46e019db991109a4b4c3858c9c515dc7ac771119d1a0c1a75962235abc73ed6b', 'visitante', 'rol_visitante', 'Andrea Colmenares Díaz', 'Activa'),
+    ('cédula:12345678', 'bc10a9a0ea93ad2e79ff5acb1e1f9994:b0bd0fa781fac81dbd57188890bba7e9b8d2d71aba0ba6bd619486a2adb8ea0ecec9e74d7460352cd49923fee7c927eb1d41055cb0ac430163cf67bdce4be37f', 'visitante', 'rol_visitante', 'Carlos Mendoza Rojas', 'Activa'),
+    ('RTN-0012345|LIC-2019-0456', 'f620c0309460b25a2375bd1d07b316de:f71fa2157926531cd09194c80faaf6ee9401ebff449a04c89d0ba8ceb9c94415c3dd9a2093a996897f3098a50c495f00b989c3d4fb81ab473914c547101eddca', 'guia', 'rol_guia', 'Guía Nacional de Turismo', 'Activa'),
+    ('RTN-0023456|LIC-2018-0789', '801f83729d95b52ccbe25e97e4956736:dcaf98a04645526ee4d4e42b3087487932912e4fc1842469ca2f0bc76a07568100940c12befb05a7695644897d8840efae19ad64e0e759bb349dd951efaf6412', 'guia', 'rol_guia', 'Baquiano certificado Sierra Nevada', 'Activa'),
+    ('RTN-0034567|LIC-2021-0123', '19c97d2d72a60ae48e9db206ebf2765d:f581b8ba98fd27f195cc3905d4b3c9559bd68ed9a0ac4be9ec5de82f931db12f4205a71d4331295dc85a36842671906bf1034cc3cf4f8a01791abc333a49e452', 'guia', 'rol_guia', 'Guía local de patrimonio colonial', 'Activa'),
+    ('RTN-0045678|LIC-2020-0345', '0316488941df32595bfe77446dd80ad5:80de35478dadbf0f2a0be057ee71c8cf1d1da29574fb328eacb2f415036d22a0777417d3ef1ae60b7683f96d72b49840e0b55818d15379cf57ee1fff8bd65ebc', 'guia', 'rol_guia', 'Guía de turismo gastronómico', 'Activa'),
+    ('J-30123456-7', '70865ba71f48a5d075c7edc90c23bfea:6ba6b950c8b84f9062c56be3a3215054607c40618c1411d4aa8258d02b84326510c9c87832c481612f2cdda0849972177b96e1e9196b701f5f55b655ef486f63', 'comercio_aliado', 'rol_comercio', 'Arepera La Candelaria C.A.', 'Activa'),
+    ('J-30234567-1', '9f673878683df759bef4067a3284d60e:bf5814ea21f9d52091eb67b5c3998fd6bdc4345ec7aa57fb4c70bd71c9bae0b22bbdabd13b18f4989b98c351aaf2ee151720336845b6f388d37d5227a4931a60', 'comercio_aliado', 'rol_comercio', 'Artesanías Los Andes C.A.', 'Activa'),
+    ('J-30345678-5', 'cfaa25efffaa90c88f44779824863114:d5645f222768d7bd097c0062e2f1e31d8b5702d068fbd5aaa68c03e09c0c30fea08d4831b9d389baeb17b66875a4b7cfae60150c6717edda65afbf5431540b52', 'comercio_aliado', 'rol_comercio', 'Cacao Oriente Chocolatería C.A.', 'Activa'),
+    ('J-30456789-9', '1f233e7261b683ed9f579bed9a5ec05e:b38d2b245f74b3eedced9dc5e698b4caf27678e08d019a6847e23931dfba1f2367b99346fe0e6d7507d8f0948ede598c0b2784f496dc1647780ea1266c3fb0bd', 'comercio_aliado', 'rol_comercio', 'Posada Colonial Ventanas de Hierro C.A.', 'Activa'),
+    ('G-20000001-0', '134fee8653356c34407c4ef2fba384c0:73dedc44ae126239cd487656c6a15e4dd9f6c20eecdddae38be0dd132a78521d69074a9d96d0324be4d3807e8a0f296944b8b65d6a0728597a0b7f7de1a9bbe2', 'institucion', 'rol_institucion', 'Instituto Nacional de Turismo', 'Activa'),
+    ('G-20000002-5', '4b1825bba640d60e9a44b87480fd61cb:0f404b8930e053172a070798495266fc1604a0046cc2710a276aee6d117c1ead927cdad86623c354bf6c4e9425720661ac4e1871756a8a8ccaadcc4b3fef7876', 'institucion', 'rol_institucion', 'Instituto del Patrimonio Cultural', 'Activa'),
+    ('G-20000003-9', '8669a8e29ab5942454bd28c73bbae9aa:699644bd4eda26e48346bef310f519c13e5db2a57bed89de75ba08af605e4b13804d8188aa408612b3923fa088a91c3a07bb396746bb54e39e47b2a2f82c2665', 'institucion', 'rol_institucion', 'Dirección de Turismo de la Alcaldía de Mérida', 'Activa'),
+    ('ADMIN-RV-01', 'ad70b177f395bba607f565c1bb430873:d783c2e37877894c1be7998dae839c94db0f1bee3c7ff7f5cc114e6623a35bdc769b30005e04a2ed204219ae8068b59e4092928cfbaeb53cbb4c340edc62bf14', 'administrador', 'rol_administrador', 'Administrador de Plataforma', 'Activa')
+ON CONFLICT (usuario, rol) DO NOTHING;
+
+-- Semilla inicial de auditoría para garantizar Audit Trail poblado desde el inicio
+INSERT INTO seguridad.auditoria_operaciones (usuario_app, rol_app, esquema_tabla, operacion, clave_registro, resumen_cambio)
+SELECT v.usuario_app, v.rol_app, v.esquema_tabla, v.operacion, v.clave_registro, v.resumen_cambio
+FROM (
+    VALUES
+        ('ADMIN-RV-01', 'administrador', 'seguridad.cuenta_usuario', 'INSERT', 'ADMIN-RV-01 (administrador)', 'Inicialización de tabla cifrada de cuentas con algoritmo scrypt.'),
+        ('cédula:18456321', 'visitante', 'public.credencial_de_acceso', 'INSERT', 'SEED-CRED-01', 'Registro de auditoría inicial del módulo de credenciales.'),
+        ('G-20000001-0', 'institucion', 'public.incidencia', 'UPDATE', 'SEED-INC-01', 'Registro de auditoría inicial de verificación institucional.')
+) AS v(usuario_app, rol_app, esquema_tabla, operacion, clave_registro, resumen_cambio)
+WHERE NOT EXISTS (SELECT 1 FROM seguridad.auditoria_operaciones);
+
+
+-- ============================================================================
+-- SECCIÓN 7: RUTINAS SECURITY DEFINER DE AUTENTICACIÓN Y GESTIÓN DE CUENTAS
+-- Autor: Andrés E. Gil B. | Protege seguridad.cuenta_usuario ante acceso directo
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION seguridad.fn_obtener_cuenta_login(
+    p_rol     VARCHAR,
+    p_usuario VARCHAR
+)
+RETURNS TABLE (
+    usuario         VARCHAR,
+    clave_cifrada   VARCHAR,
+    rol             VARCHAR,
+    rol_bd          VARCHAR,
+    nombre_mostrar  VARCHAR,
+    estado_cuenta   VARCHAR,
+    fecha_registro  TIMESTAMP,
+    ultimo_acceso   TIMESTAMP
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = seguridad, public, pg_temp
+AS $$
+    SELECT c.usuario, c.clave_cifrada, c.rol, c.rol_bd,
+           c.nombre_mostrar, c.estado_cuenta, c.fecha_registro, c.ultimo_acceso
+      FROM seguridad.cuenta_usuario c
+     WHERE c.rol = p_rol
+       AND c.usuario = p_usuario;
+$$;
+
+CREATE OR REPLACE FUNCTION seguridad.fn_obtener_cuenta_publica(
+    p_rol     VARCHAR,
+    p_usuario VARCHAR
+)
+RETURNS TABLE (
+    usuario         VARCHAR,
+    rol             VARCHAR,
+    rol_bd          VARCHAR,
+    nombre_mostrar  VARCHAR,
+    estado_cuenta   VARCHAR,
+    fecha_registro  TIMESTAMP,
+    ultimo_acceso   TIMESTAMP
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = seguridad, public, pg_temp
+AS $$
+    SELECT c.usuario, c.rol, c.rol_bd,
+           c.nombre_mostrar, c.estado_cuenta, c.fecha_registro, c.ultimo_acceso
+      FROM seguridad.cuenta_usuario c
+     WHERE c.rol = p_rol
+       AND c.usuario = p_usuario;
+$$;
+
+CREATE OR REPLACE FUNCTION seguridad.fn_listar_cuentas_usuario(
+    p_rol      VARCHAR DEFAULT NULL,
+    p_estado   VARCHAR DEFAULT NULL,
+    p_busqueda VARCHAR DEFAULT NULL
+)
+RETURNS TABLE (
+    usuario         VARCHAR,
+    rol             VARCHAR,
+    rol_bd          VARCHAR,
+    nombre_mostrar  VARCHAR,
+    estado_cuenta   VARCHAR,
+    fecha_registro  TIMESTAMP,
+    ultimo_acceso   TIMESTAMP
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = seguridad, public, pg_temp
+AS $$
+    SELECT c.usuario, c.rol, c.rol_bd,
+           c.nombre_mostrar, c.estado_cuenta, c.fecha_registro, c.ultimo_acceso
+      FROM seguridad.cuenta_usuario c
+     WHERE (p_rol IS NULL OR c.rol = p_rol)
+       AND (p_estado IS NULL OR c.estado_cuenta = p_estado)
+       AND (
+           p_busqueda IS NULL
+           OR c.usuario ILIKE '%' || p_busqueda || '%'
+           OR c.nombre_mostrar ILIKE '%' || p_busqueda || '%'
+       )
+     ORDER BY c.rol ASC, c.usuario ASC;
+$$;
+
+CREATE OR REPLACE PROCEDURE seguridad.sp_registrar_cuenta_usuario(
+    p_usuario         VARCHAR,
+    p_clave_cifrada   VARCHAR,
+    p_rol             VARCHAR,
+    p_rol_bd          VARCHAR,
+    p_nombre_mostrar  VARCHAR,
+    p_estado_cuenta   VARCHAR DEFAULT 'Activa'
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = seguridad, public, pg_temp
+AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM seguridad.cuenta_usuario WHERE usuario = p_usuario AND rol = p_rol) THEN
+        RAISE EXCEPTION 'CUENTA_DUPLICADA: Ya existe una cuenta registrada para % con rol %.', p_usuario, p_rol;
+    END IF;
+
+    INSERT INTO seguridad.cuenta_usuario (
+        usuario, clave_cifrada, rol, rol_bd, nombre_mostrar, estado_cuenta
+    ) VALUES (
+        p_usuario, p_clave_cifrada, p_rol, p_rol_bd, p_nombre_mostrar, COALESCE(p_estado_cuenta, 'Activa')
+    );
+
+    INSERT INTO seguridad.auditoria_operaciones (
+        usuario_app, rol_app, esquema_tabla, operacion, clave_registro, resumen_cambio
+    ) VALUES (
+        p_usuario, p_rol, 'seguridad.cuenta_usuario', 'INSERT',
+        p_usuario || ' (' || p_rol || ')',
+        'Registro de cuenta con estado inicial ' || COALESCE(p_estado_cuenta, 'Activa') || '.'
+    );
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE seguridad.sp_registrar_acceso_usuario(
+    p_rol     VARCHAR,
+    p_usuario VARCHAR
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = seguridad, public, pg_temp
+AS $$
+BEGIN
+    UPDATE seguridad.cuenta_usuario
+       SET ultimo_acceso = CURRENT_TIMESTAMP
+     WHERE rol = p_rol
+       AND usuario = p_usuario;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'CUENTA_NO_ENCONTRADA: No existe la cuenta % (%).', p_usuario, p_rol;
+    END IF;
+
+    INSERT INTO seguridad.auditoria_operaciones (
+        usuario_app, rol_app, esquema_tabla, operacion, clave_registro, resumen_cambio
+    ) VALUES (
+        p_usuario, p_rol, 'seguridad.cuenta_usuario', 'LOGIN',
+        p_usuario || ' (' || p_rol || ')',
+        'Inicio de sesión verificado con clave cifrada.'
+    );
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE seguridad.sp_cambiar_clave_usuario(
+    p_rol                   VARCHAR,
+    p_usuario               VARCHAR,
+    p_nueva_clave_cifrada   VARCHAR
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = seguridad, public, pg_temp
+AS $$
+BEGIN
+    UPDATE seguridad.cuenta_usuario
+       SET clave_cifrada = p_nueva_clave_cifrada
+     WHERE rol = p_rol
+       AND usuario = p_usuario;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'CUENTA_NO_ENCONTRADA: No existe la cuenta % (%).', p_usuario, p_rol;
+    END IF;
+
+    INSERT INTO seguridad.auditoria_operaciones (
+        usuario_app, rol_app, esquema_tabla, operacion, clave_registro, resumen_cambio
+    ) VALUES (
+        p_usuario, p_rol, 'seguridad.cuenta_usuario', 'PASSWORD',
+        p_usuario || ' (' || p_rol || ')',
+        'Actualización de contraseña cifrada (RF-08).'
+    );
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE seguridad.sp_actualizar_estado_cuenta(
+    p_rol           VARCHAR,
+    p_usuario       VARCHAR,
+    p_nuevo_estado  VARCHAR
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = seguridad, public, pg_temp
+AS $$
+BEGIN
+    UPDATE seguridad.cuenta_usuario
+       SET estado_cuenta = p_nuevo_estado
+     WHERE rol = p_rol
+       AND usuario = p_usuario;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'CUENTA_NO_ENCONTRADA: No existe la cuenta % (%).', p_usuario, p_rol;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE seguridad.sp_eliminar_cuenta_usuario(
+    p_rol     VARCHAR,
+    p_usuario VARCHAR
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = seguridad, public, pg_temp
+AS $$
+BEGIN
+    IF p_rol = 'administrador' AND p_usuario = 'ADMIN-RV-01' THEN
+        RAISE EXCEPTION 'CUENTA_PROTEGIDA: No se puede eliminar la cuenta administrativa principal.';
+    END IF;
+
+    DELETE FROM seguridad.cuenta_usuario
+     WHERE rol = p_rol
+       AND usuario = p_usuario;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'CUENTA_NO_ENCONTRADA: No existe la cuenta % (%).', p_usuario, p_rol;
+    END IF;
+
+    INSERT INTO seguridad.auditoria_operaciones (
+        usuario_app, rol_app, esquema_tabla, operacion, clave_registro, resumen_cambio
+    ) VALUES (
+        p_usuario, p_rol, 'seguridad.cuenta_usuario', 'DELETE',
+        p_usuario || ' (' || p_rol || ')',
+        'Eliminación administrativa de cuenta de acceso.'
+    );
+END;
+$$;
+
+
+-- ============================================================================
+-- SECCIÓN 8: TRIGGERS DE AUDITORÍA (NEW/OLD) Y TRIGGER CON CLÁUSULA WHEN
+-- Autor: Andrés E. Gil B. | Cobertura: Audit Trail (Pág. 9) + WHEN (Págs. 5-6)
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION seguridad.fn_trg_auditar_operacion()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = seguridad, public, pg_temp
+AS $$
+DECLARE
+    v_clave    VARCHAR(120);
+    v_resumen  VARCHAR(500);
+BEGIN
+    IF TG_TABLE_NAME = 'incidencia' THEN
+        IF TG_OP = 'DELETE' THEN
+            v_clave := OLD.nro_de_reporte::VARCHAR;
+            v_resumen := 'Retiro de incidencia preliminar (severidad ' || OLD.nivel_de_severidad || ').';
+        ELSIF TG_OP = 'INSERT' THEN
+            v_clave := NEW.nro_de_reporte::VARCHAR;
+            v_resumen := 'Nueva incidencia (' || NEW.estado_incidencia || ', severidad ' || NEW.nivel_de_severidad || ').';
+        ELSE
+            v_clave := NEW.nro_de_reporte::VARCHAR;
+            v_resumen := 'Actualización de incidencia: ' || OLD.estado_incidencia || ' -> ' || NEW.estado_incidencia || '.';
+        END IF;
+    ELSIF TG_TABLE_NAME = 'evaluacion' THEN
+        IF TG_OP = 'DELETE' THEN
+            v_clave := OLD.codigo_resena;
+            v_resumen := 'Eliminación de reseña de visitante ID ' || OLD.id_visitante || '.';
+        ELSIF TG_OP = 'INSERT' THEN
+            v_clave := NEW.codigo_resena;
+            v_resumen := 'Nueva reseña verificada (calificación ' || NEW.calificacion || '/5, seguridad ' || NEW.seguridad_percibida || '/5).';
+        ELSE
+            v_clave := NEW.codigo_resena;
+            v_resumen := 'Edición de reseña (calificación ' || NEW.calificacion || '/5, seguridad ' || NEW.seguridad_percibida || '/5).';
+        END IF;
+    ELSIF TG_TABLE_NAME = 'credencial_de_acceso' THEN
+        IF TG_OP = 'DELETE' THEN
+            v_clave := OLD.codigo_verificacion;
+            v_resumen := 'Intento/operación DELETE sobre credencial.';
+        ELSIF TG_OP = 'INSERT' THEN
+            v_clave := NEW.codigo_verificacion;
+            v_resumen := 'Emisión de credencial para ' || NEW.nro_beneficiarios || ' beneficiario(s), estado ' || NEW.estado_credencial || '.';
+        ELSE
+            v_clave := NEW.codigo_verificacion;
+            v_resumen := 'Cambio de credencial: ' || OLD.estado_credencial || ' -> ' || NEW.estado_credencial || '.';
+        END IF;
+    ELSE
+        v_clave := 'desconocido';
+        v_resumen := TG_OP || ' sobre ' || TG_TABLE_NAME;
+    END IF;
+
+    INSERT INTO seguridad.auditoria_operaciones (
+        esquema_tabla, operacion, clave_registro, resumen_cambio
+    ) VALUES (
+        TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME, TG_OP, v_clave, v_resumen
+    );
+
+    RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_andres_auditar_incidencia ON incidencia;
+CREATE TRIGGER trg_andres_auditar_incidencia
+AFTER INSERT OR UPDATE OR DELETE ON incidencia
+FOR EACH ROW
+EXECUTE FUNCTION seguridad.fn_trg_auditar_operacion();
+
+DROP TRIGGER IF EXISTS trg_andres_auditar_evaluacion ON evaluacion;
+CREATE TRIGGER trg_andres_auditar_evaluacion
+AFTER INSERT OR UPDATE OR DELETE ON evaluacion
+FOR EACH ROW
+EXECUTE FUNCTION seguridad.fn_trg_auditar_operacion();
+
+DROP TRIGGER IF EXISTS trg_andres_auditar_credencial ON credencial_de_acceso;
+CREATE TRIGGER trg_andres_auditar_credencial
+AFTER INSERT OR UPDATE OR DELETE ON credencial_de_acceso
+FOR EACH ROW
+EXECUTE FUNCTION seguridad.fn_trg_auditar_operacion();
+
+-- Trigger con cláusula WHEN (Págs. 5-6 Clases.pdf) para cambios de estado en cuenta_usuario
+CREATE OR REPLACE FUNCTION seguridad.fn_trg_auditar_estado_cuenta()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = seguridad, public, pg_temp
+AS $$
+BEGIN
+    INSERT INTO seguridad.auditoria_operaciones (
+        usuario_app, rol_app, esquema_tabla, operacion, clave_registro, resumen_cambio
+    ) VALUES (
+        NEW.usuario, NEW.rol, 'seguridad.cuenta_usuario', 'ESTADO_CUENTA',
+        NEW.usuario || ' (' || NEW.rol || ')',
+        'Cambio de estado de cuenta: ' || OLD.estado_cuenta || ' -> ' || NEW.estado_cuenta || '.'
+    );
+    RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_andres_auditar_estado_cuenta ON seguridad.cuenta_usuario;
+CREATE TRIGGER trg_andres_auditar_estado_cuenta
+AFTER UPDATE ON seguridad.cuenta_usuario
+FOR EACH ROW
+WHEN (OLD.estado_cuenta IS DISTINCT FROM NEW.estado_cuenta)
+EXECUTE FUNCTION seguridad.fn_trg_auditar_estado_cuenta();
+
+
+-- ============================================================================
+-- SECCIÓN 9: FUNCIÓN + PROCEDIMIENTO CON CURSOR EXPLÍCITO E INOUT (Págs. 4 y 6)
+-- Autor: Andrés E. Gil B. | Cobertura: RI4b, RC4, RF-66
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION fn_andres_calcular_estado_vigencia_incidencia(
+    p_nro_reporte INTEGER
+)
+RETURNS VARCHAR
+LANGUAGE plpgsql
+STABLE
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_estado     VARCHAR(15);
+    v_limite     DATE;
+    v_cierre_rif VARCHAR(12);
+BEGIN
+    SELECT estado_incidencia,
+           COALESCE(fecha_prorroga, fecha_estimada_resolucion),
+           rif_institucion_cierra
+      INTO v_estado, v_limite, v_cierre_rif
+      FROM incidencia
+     WHERE nro_de_reporte = p_nro_reporte;
+
+    IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
+
+    IF v_estado = 'activo' AND v_cierre_rif IS NULL AND v_limite < CURRENT_DATE THEN
+        RETURN 'vencido';
+    END IF;
+
+    RETURN v_estado;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_andres_sincronizar_vigencias_cursor(
+    INOUT p_incidencias_vencidas  INTEGER DEFAULT 0,
+    INOUT p_credenciales_vencidas INTEGER DEFAULT 0
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, seguridad, pg_temp
+AS $$
+DECLARE
+    v_nro_reporte    INTEGER;
+    v_estado_actual  VARCHAR(15);
+    v_nuevo_estado   VARCHAR(15);
+    v_cod_credencial VARCHAR(20);
+    v_fecha_visita   TIMESTAMP;
+
+    cur_incidencias CURSOR FOR
+        SELECT nro_de_reporte, estado_incidencia
+          FROM incidencia
+         WHERE estado_incidencia = 'activo'
+           AND rif_institucion_cierra IS NULL
+         FOR UPDATE;
+
+    cur_credenciales CURSOR FOR
+        SELECT codigo_verificacion, fecha_hora_visita
+          FROM credencial_de_acceso
+         WHERE estado_credencial = 'emitido'
+         FOR UPDATE;
+BEGIN
+    p_incidencias_vencidas := 0;
+    p_credenciales_vencidas := 0;
+
+    OPEN cur_incidencias;
+    LOOP
+        FETCH cur_incidencias INTO v_nro_reporte, v_estado_actual;
+        EXIT WHEN NOT FOUND;
+
+        v_nuevo_estado := fn_andres_calcular_estado_vigencia_incidencia(v_nro_reporte);
+        IF v_nuevo_estado = 'vencido' AND v_estado_actual <> 'vencido' THEN
+            UPDATE incidencia
+               SET estado_incidencia = 'vencido'
+             WHERE nro_de_reporte = v_nro_reporte;
+            p_incidencias_vencidas := p_incidencias_vencidas + 1;
+        END IF;
+    END LOOP;
+    CLOSE cur_incidencias;
+
+    OPEN cur_credenciales;
+    LOOP
+        FETCH cur_credenciales INTO v_cod_credencial, v_fecha_visita;
+        EXIT WHEN NOT FOUND;
+
+        IF v_fecha_visita < CURRENT_TIMESTAMP THEN
+            UPDATE credencial_de_acceso
+               SET estado_credencial = 'vencido'
+             WHERE codigo_verificacion = v_cod_credencial;
+            p_credenciales_vencidas := p_credenciales_vencidas + 1;
+        END IF;
+    END LOOP;
+    CLOSE cur_credenciales;
+
+    INSERT INTO seguridad.auditoria_operaciones (
+        esquema_tabla, operacion, clave_registro, resumen_cambio
+    ) VALUES (
+        'public.incidencia+credencial_de_acceso',
+        'CURSOR_SYNC',
+        'LOTE_VIGENCIAS',
+        'Sincronización con CURSOR: ' || p_incidencias_vencidas || ' incidencia(s) y ' ||
+        p_credenciales_vencidas || ' credencial(es) marcadas como vencidas.'
+    );
+END;
+$$;
+
+
+-- ============================================================================
+-- SECCIÓN 10: VISTAS DE SEGURIDAD POR ROL (Págs. 1 y 7 Clases.pdf)
+-- Autor: Andrés E. Gil B. | Ocultan PII sensible y exponen solo lo autorizado
+-- ============================================================================
+
+CREATE OR REPLACE VIEW v_andres_visitantes_publico AS
+SELECT v.id_visitante,
+       v.tipo_doc_visitante || ' ****' || RIGHT(v.nro_doc_visitante, 4) AS documento_enmascarado,
+       v.nombres_visitante || ' ' || LEFT(v.apellidos_visitante, 1) || '.' AS nombre_publico,
+       v.pais_de_origen,
+       v.idioma_nativo,
+       v.accesibilidad_visitante
+  FROM visitante v;
+
+CREATE OR REPLACE VIEW v_andres_alertas_activas_publico AS
+SELECT inc.nro_de_reporte,
+       inc.fecha_deteccion,
+       inc.hora_deteccion,
+       inc.fecha_estimada_resolucion,
+       inc.fecha_prorroga,
+       COALESCE(inc.fecha_prorroga, inc.fecha_estimada_resolucion) AS fecha_limite_vigente,
+       inc.nivel_de_severidad,
+       inc.estado_incidencia,
+       inc.narrativa,
+       CASE WHEN inc.id_hito IS NOT NULL THEN 'hito' ELSE 'via' END AS tipo_afectado,
+       COALESCE(h.nombre_hito, vi.nombre_via) AS nombre_afectado,
+       e.nombre_estado,
+       m.nombre_municipio,
+       p.nombre_parroquia,
+       iv.denominacion_oficial AS institucion_verifica_nombre
+  FROM incidencia inc
+  LEFT JOIN hito h
+    ON (h.id_estado, h.id_municipio, h.id_parroquia, h.id_hito)
+     = (inc.id_estado, inc.id_municipio, inc.id_parroquia, inc.id_hito)
+  LEFT JOIN parroquia p
+    ON (p.id_estado, p.id_municipio, p.id_parroquia)
+     = (h.id_estado, h.id_municipio, h.id_parroquia)
+  LEFT JOIN municipio m
+    ON (m.id_estado, m.id_municipio) = (p.id_estado, p.id_municipio)
+  LEFT JOIN estado e ON e.id_estado = m.id_estado
+  LEFT JOIN via vi ON vi.id_via = inc.id_via
+  LEFT JOIN institucion iv ON iv.rif_institucion = inc.rif_institucion_verifica
+ WHERE inc.estado_incidencia IN ('activo', 'vencido');
+
+CREATE OR REPLACE VIEW v_andres_evaluaciones_publico AS
+SELECT ev.codigo_resena,
+       ev.calificacion,
+       ev.seguridad_percibida,
+       ev.fecha_emision,
+       ev.opinion,
+       ev.marca_verificada_recorr,
+       vt.nombres_visitante || ' ' || LEFT(vt.apellidos_visitante, 1) || '.' AS visitante_publico,
+       vt.pais_de_origen,
+       CASE WHEN ev.id_ruta IS NOT NULL THEN 'ruta' ELSE 'hito' END AS objetivo_tipo,
+       COALESCE(r.nombre_ruta, h.nombre_hito) AS objetivo_nombre
+  FROM evaluacion ev
+  JOIN visitante vt ON vt.id_visitante = ev.id_visitante
+  LEFT JOIN ruta r
+    ON (r.id_estado, r.id_municipio, r.id_ruta)
+     = (ev.id_estado_ruta, ev.id_municipio_ruta, ev.id_ruta)
+  LEFT JOIN hito h
+    ON (h.id_estado, h.id_municipio, h.id_parroquia, h.id_hito)
+     = (ev.id_estado_hito, ev.id_municipio_hito, ev.id_parroquia, ev.id_hito)
+ WHERE ev.marca_verificada_recorr = TRUE;
+
+CREATE OR REPLACE VIEW v_andres_credenciales_validador AS
+SELECT ca.codigo_verificacion,
+       ca.estado_credencial,
+       ca.fecha_hora_visita,
+       ca.fecha_hora_canje,
+       ca.nro_beneficiarios,
+       ca.id_guia,
+       g.acreditacion AS guia_nombre,
+       ca.rif_comercio_aliado,
+       co.razon_social AS comercio_nombre,
+       ex.titulo_exper_promo,
+       vt.nombres_visitante || ' ' || LEFT(vt.apellidos_visitante, 1) || '.' AS titular_publico,
+       vt.tipo_doc_visitante || ' ****' || RIGHT(vt.nro_doc_visitante, 4) AS documento_enmascarado,
+       COALESCE(array_agg(DISTINCT h.nombre_hito) FILTER (WHERE h.nombre_hito IS NOT NULL), '{}') AS hitos_autorizados
+  FROM credencial_de_acceso ca
+  JOIN visitante vt ON vt.id_visitante = ca.id_visitante
+  LEFT JOIN guia g ON g.id_guia = ca.id_guia
+  LEFT JOIN comercio_aliado co ON co.rif_comercio_aliado = ca.rif_comercio_aliado
+  LEFT JOIN experiencia_promocional ex ON ex.id_exper_promo = ca.id_exper_promo
+  LEFT JOIN accede_a a ON a.codigo_verificacion = ca.codigo_verificacion
+  LEFT JOIN hito h
+    ON (h.id_estado, h.id_municipio, h.id_parroquia, h.id_hito)
+     = (a.id_estado, a.id_municipio, a.id_parroquia, a.id_hito)
+ GROUP BY ca.codigo_verificacion, ca.estado_credencial, ca.fecha_hora_visita, ca.fecha_hora_canje,
+          ca.nro_beneficiarios, ca.id_guia, g.acreditacion, ca.rif_comercio_aliado, co.razon_social,
+          ex.titulo_exper_promo, vt.nombres_visitante, vt.apellidos_visitante,
+          vt.tipo_doc_visitante, vt.nro_doc_visitante;
+
+CREATE OR REPLACE VIEW v_andres_audit_trail_admin AS
+SELECT ao.id_evento,
+       ao.fecha_hora,
+       ao.usuario_bd,
+       ao.rol_ejecucion,
+       ao.usuario_app,
+       ao.rol_app,
+       cu.nombre_mostrar,
+       cu.estado_cuenta,
+       ao.esquema_tabla,
+       ao.operacion,
+       ao.clave_registro,
+       ao.resumen_cambio
+  FROM seguridad.auditoria_operaciones ao
+  LEFT JOIN seguridad.cuenta_usuario cu
+    ON cu.usuario = ao.usuario_app
+   AND cu.rol = ao.rol_app;
+
+
+-- ============================================================================
+-- SECCIÓN 11: ÍNDICES SECUNDARIOS B-TREE DE RENDIMIENTO (Págs. 1-3 Clases.pdf)
+-- Autor: Andrés E. Gil B. | Optimización de FKs y filtros frecuentes R26-R36
+-- ============================================================================
+
+CREATE INDEX IF NOT EXISTS idx_andres_incidencia_estado_severidad
+    ON incidencia (estado_incidencia, nivel_de_severidad);
+CREATE INDEX IF NOT EXISTS idx_andres_incidencia_fecha_deteccion
+    ON incidencia (fecha_deteccion DESC);
+CREATE INDEX IF NOT EXISTS idx_andres_incidencia_hito
+    ON incidencia (id_estado, id_municipio, id_parroquia, id_hito) WHERE id_hito IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_andres_incidencia_via
+    ON incidencia (id_via) WHERE id_via IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_andres_incidencia_reportante
+    ON incidencia (id_reportante);
+
+CREATE INDEX IF NOT EXISTS idx_andres_evaluacion_visitante
+    ON evaluacion (id_visitante, fecha_emision DESC);
+CREATE INDEX IF NOT EXISTS idx_andres_evaluacion_ruta
+    ON evaluacion (id_estado_ruta, id_municipio_ruta, id_ruta) WHERE id_ruta IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_andres_evaluacion_hito
+    ON evaluacion (id_estado_hito, id_municipio_hito, id_parroquia, id_hito) WHERE id_hito IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_andres_credencial_visitante_estado
+    ON credencial_de_acceso (id_visitante, estado_credencial);
+CREATE INDEX IF NOT EXISTS idx_andres_credencial_guia
+    ON credencial_de_acceso (id_guia) WHERE id_guia IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_andres_credencial_comercio
+    ON credencial_de_acceso (rif_comercio_aliado) WHERE rif_comercio_aliado IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_andres_credencial_experiencia
+    ON credencial_de_acceso (id_exper_promo) WHERE id_exper_promo IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_andres_pasa_por_hito
+    ON pasa_por (id_estado, id_municipio, id_parroquia, id_hito);
+CREATE INDEX IF NOT EXISTS idx_andres_accede_a_hito
+    ON accede_a (id_estado, id_municipio, id_parroquia, id_hito);
+
+CREATE INDEX IF NOT EXISTS idx_andres_cuenta_rol_estado
+    ON seguridad.cuenta_usuario (rol, estado_cuenta);
+CREATE INDEX IF NOT EXISTS idx_andres_auditoria_fecha
+    ON seguridad.auditoria_operaciones (fecha_hora DESC);
+
+COMMENT ON TABLE seguridad.cuenta_usuario IS
+    'Autor: Andrés E. Gil B. (Equipo 9) | Tabla protegida [Usuario | Clave cifrada scrypt | Rol] aislada en esquema seguridad.';
+COMMENT ON TABLE seguridad.auditoria_operaciones IS
+    'Autor: Andrés E. Gil B. (Equipo 9) | Audit Log / Audit Trail inmutable de eventos críticos de seguridad y negocio.';
+COMMENT ON FUNCTION fn_andres_calcular_estado_vigencia_incidencia(INTEGER) IS
+    'Autor: Andrés E. Gil B. (Equipo 9) | RI4b: Evalúa vigencia de una incidencia activa respecto a su fecha límite.';
+COMMENT ON PROCEDURE sp_andres_sincronizar_vigencias_cursor(INTEGER, INTEGER) IS
+    'Autor: Andrés E. Gil B. (Equipo 9) | RI4b/RC4/RF-66: Procedimiento con CURSOR explícito e INOUT que sincroniza incidencias y credenciales vencidas.';
+COMMENT ON VIEW v_andres_audit_trail_admin IS
+    'Autor: Andrés E. Gil B. (Equipo 9) | Vista de Audit Trail para rol_administrador uniendo bitácora y cuentas sin exponer clave_cifrada.';
+
 COMMIT;

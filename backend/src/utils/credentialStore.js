@@ -1,7 +1,9 @@
 // Almacén de credenciales y estado de cuentas (RF-01..RF-12) | Autor: Andrés E. Gil B. (Equipo 9)
-// Adaptador desacoplado en memoria con scrypt + timingSafeEqual para no alterar las tablas R1-R36 del ERE.
+// Adaptador persistente en PostgreSQL (esquema seguridad.cuenta_usuario via rutinas SECURITY DEFINER)
+// con respaldo en memoria (scrypt + timingSafeEqual) para pruebas unitarias sin pool de BD.
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { createHttpError } from './httpError.js';
+import { query } from '../config/db.js';
+import { createHttpError, mapPgError } from './httpError.js';
 
 export const ESTADOS_CUENTA = ['Activa', 'Pendiente', 'Suspendida', 'Rechazada', 'Baja'];
 
@@ -178,4 +180,225 @@ export function deleteAccount(rol, identificador) {
   }
   accounts.delete(key);
   return { deleted: true, rol, identificador };
+}
+
+function isPoolUnavailableError(err) {
+  return err?.message?.includes('Pool de base de datos no inicializado');
+}
+
+function mapCuentaPgError(err) {
+  if (err?.code === 'P0001') {
+    const msg = err.message ?? '';
+    if (/^(CUENTA_DUPLICADA|CUENTA_PROTEGIDA):/.test(msg)) {
+      return createHttpError(409, msg.replace(/^[A-Z_]+:\s*/, ''));
+    }
+    if (/^CUENTA_NO_ENCONTRADA:/.test(msg)) {
+      return createHttpError(404, msg.replace(/^[A-Z_]+:\s*/, ''));
+    }
+  }
+  return mapPgError(err);
+}
+
+function mapDbRowToAccount(row) {
+  if (!row) return null;
+  return {
+    rol: row.rol,
+    identificador: row.usuario,
+    pg_role: row.rol_bd,
+    nombre: row.nombre_mostrar,
+    estado: row.estado_cuenta,
+    createdAt: row.fecha_registro,
+    ultimoAcceso: row.ultimo_acceso ?? null,
+  };
+}
+
+function syncCacheFromDbRow(row, plainOrHash = null) {
+  if (!row) return null;
+  const key = makeKey(row.rol, row.usuario);
+  const existing = accounts.get(key);
+  const passwordHash =
+    plainOrHash && plainOrHash.includes(':')
+      ? plainOrHash
+      : row.clave_cifrada ?? existing?.passwordHash ?? hashPassword('placeholder_sync');
+  accounts.set(key, {
+    rol: row.rol,
+    identificador: row.usuario,
+    pg_role: row.rol_bd,
+    nombre: row.nombre_mostrar,
+    estado: row.estado_cuenta,
+    passwordHash,
+    createdAt: row.fecha_registro ?? existing?.createdAt ?? new Date().toISOString(),
+    ultimoAcceso: row.ultimo_acceso ?? null,
+  });
+  return mapDbRowToAccount(row);
+}
+
+export async function getAccountDb(rol, identificador) {
+  try {
+    const { rows } = await query(
+      'SELECT * FROM seguridad.fn_obtener_cuenta_publica($1::VARCHAR, $2::VARCHAR)',
+      [String(rol).trim(), String(identificador).trim()]
+    );
+    if (!rows.length) return null;
+    return syncCacheFromDbRow(rows[0]);
+  } catch (err) {
+    if (isPoolUnavailableError(err)) return getAccount(rol, identificador);
+    throw mapCuentaPgError(err);
+  }
+}
+
+export async function verifyAccountPasswordDb(rol, identificador, plainPassword) {
+  try {
+    const { rows } = await query(
+      'SELECT * FROM seguridad.fn_obtener_cuenta_login($1::VARCHAR, $2::VARCHAR)',
+      [String(rol).trim(), String(identificador).trim()]
+    );
+    if (!rows.length) {
+      throw createHttpError(401, 'Credenciales inválidas para el rol seleccionado.');
+    }
+    const row = rows[0];
+    if (!verifyPassword(plainPassword, row.clave_cifrada)) {
+      throw createHttpError(401, 'Credenciales inválidas para el rol seleccionado.');
+    }
+    if (row.estado_cuenta !== 'Activa') {
+      syncCacheFromDbRow(row);
+      throw createHttpError(
+        403,
+        `Tu cuenta se encuentra en estado "${row.estado_cuenta}" y no puede iniciar sesión.`
+      );
+    }
+    await query('CALL seguridad.sp_registrar_acceso_usuario($1::VARCHAR, $2::VARCHAR)', [
+      row.rol,
+      row.usuario,
+    ]);
+    return syncCacheFromDbRow({ ...row, ultimo_acceso: new Date().toISOString() });
+  } catch (err) {
+    if (isPoolUnavailableError(err)) {
+      return verifyAccountPassword(rol, identificador, plainPassword);
+    }
+    throw mapCuentaPgError(err);
+  }
+}
+
+export async function registerAccountDb({
+  rol,
+  rolBd,
+  identificador,
+  nombre,
+  password,
+  estado = 'Activa',
+}) {
+  const claveCifrada = hashPassword(password);
+  try {
+    await query(
+      'CALL seguridad.sp_registrar_cuenta_usuario($1::VARCHAR, $2::VARCHAR, $3::VARCHAR, $4::VARCHAR, $5::VARCHAR, $6::VARCHAR)',
+      [
+        String(identificador).trim(),
+        claveCifrada,
+        String(rol).trim(),
+        rolBd,
+        String(nombre ?? identificador).trim(),
+        estado,
+      ]
+    );
+    const created = await getAccountDb(rol, identificador);
+    syncCacheFromDbRow(
+      {
+        usuario: identificador,
+        rol,
+        rol_bd: rolBd,
+        nombre_mostrar: nombre ?? identificador,
+        estado_cuenta: estado,
+        fecha_registro: created?.createdAt ?? new Date().toISOString(),
+        ultimo_acceso: null,
+      },
+      claveCifrada
+    );
+    return created;
+  } catch (err) {
+    if (isPoolUnavailableError(err)) {
+      return registerAccount({ rol, identificador, nombre, password, estado });
+    }
+    throw mapCuentaPgError(err);
+  }
+}
+
+export async function changeAccountPasswordDb(rol, identificador, currentPassword, newPassword) {
+  const newHash = hashPassword(newPassword);
+  try {
+    const { rows } = await query(
+      'SELECT * FROM seguridad.fn_obtener_cuenta_login($1::VARCHAR, $2::VARCHAR)',
+      [String(rol).trim(), String(identificador).trim()]
+    );
+    if (!rows.length) {
+      throw createHttpError(404, 'Cuenta de acceso no encontrada.');
+    }
+    if (!verifyPassword(currentPassword, rows[0].clave_cifrada)) {
+      throw createHttpError(401, 'La contraseña actual ingresada es incorrecta.');
+    }
+    await query('CALL seguridad.sp_cambiar_clave_usuario($1::VARCHAR, $2::VARCHAR, $3::VARCHAR)', [
+      String(rol).trim(),
+      String(identificador).trim(),
+      newHash,
+    ]);
+    return syncCacheFromDbRow(rows[0], newHash);
+  } catch (err) {
+    if (isPoolUnavailableError(err)) {
+      return changeAccountPassword(rol, identificador, currentPassword, newPassword);
+    }
+    throw mapCuentaPgError(err);
+  }
+}
+
+export async function updateAccountStatusDb(rol, identificador, nuevoEstado) {
+  if (!ESTADOS_CUENTA.includes(nuevoEstado)) {
+    throw createHttpError(
+      400,
+      `Estado inválido. Valores permitidos: ${ESTADOS_CUENTA.join(', ')}.`
+    );
+  }
+  try {
+    await query('CALL seguridad.sp_actualizar_estado_cuenta($1::VARCHAR, $2::VARCHAR, $3::VARCHAR)', [
+      String(rol).trim(),
+      String(identificador).trim(),
+      nuevoEstado,
+    ]);
+    return await getAccountDb(rol, identificador);
+  } catch (err) {
+    if (isPoolUnavailableError(err)) {
+      return updateAccountStatus(rol, identificador, nuevoEstado);
+    }
+    throw mapCuentaPgError(err);
+  }
+}
+
+export async function listAccountsDb({ rol, estado, q } = {}) {
+  try {
+    const { rows } = await query(
+      'SELECT * FROM seguridad.fn_listar_cuentas_usuario($1::VARCHAR, $2::VARCHAR, $3::VARCHAR)',
+      [rol ?? null, estado ?? null, q ? String(q).trim() : null]
+    );
+    return rows.map((row) => syncCacheFromDbRow(row));
+  } catch (err) {
+    if (isPoolUnavailableError(err)) {
+      return listAccounts({ rol, estado, q });
+    }
+    throw mapCuentaPgError(err);
+  }
+}
+
+export async function deleteAccountDb(rol, identificador) {
+  try {
+    await query('CALL seguridad.sp_eliminar_cuenta_usuario($1::VARCHAR, $2::VARCHAR)', [
+      String(rol).trim(),
+      String(identificador).trim(),
+    ]);
+    accounts.delete(makeKey(rol, identificador));
+    return { deleted: true, rol, identificador };
+  } catch (err) {
+    if (isPoolUnavailableError(err)) {
+      return deleteAccount(rol, identificador);
+    }
+    throw mapCuentaPgError(err);
+  }
 }

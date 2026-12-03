@@ -2,13 +2,13 @@
 import { query, withTransaction } from '../config/db.js';
 import { ROLE_TO_PG_ROLE } from '../middlewares/auth.middleware.js';
 import {
-  changeAccountPassword,
-  deleteAccount,
-  getAccount,
-  listAccounts as listStoredAccounts,
-  registerAccount,
-  updateAccountStatus,
-  verifyAccountPassword,
+  changeAccountPasswordDb,
+  deleteAccountDb,
+  getAccountDb,
+  listAccountsDb,
+  registerAccountDb,
+  updateAccountStatusDb,
+  verifyAccountPasswordDb,
 } from '../utils/credentialStore.js';
 import { createHttpError, parsePagination } from '../utils/httpError.js';
 import { signToken } from '../utils/jwt.js';
@@ -152,7 +152,7 @@ async function fetchGuiaArrays(idGuia) {
 
 async function fetchActorProfileFromDb(rol, identificador) {
   if (rol === 'administrador') {
-    const account = getAccount('administrador', identificador);
+    const account = await getAccountDb('administrador', identificador);
     return {
       rol: 'administrador',
       rolLabel: ROLE_LABELS.administrador,
@@ -211,7 +211,7 @@ export async function login(body = {}) {
   }
 
   const identificador = buildIdentifier(rol, body);
-  verifyAccountPassword(rol, identificador, password);
+  await verifyAccountPasswordDb(rol, identificador, password);
 
   const user = await fetchActorProfileFromDb(rol, identificador);
   const token = signToken(user);
@@ -228,7 +228,7 @@ export async function register(body = {}) {
   }
 
   const identificador = buildIdentifier(rol, body);
-  if (getAccount(rol, identificador)) {
+  if (await getAccountDb(rol, identificador)) {
     throw createHttpError(409, 'Ya existe una cuenta registrada con ese identificador.');
   }
 
@@ -277,7 +277,14 @@ export async function register(body = {}) {
     );
 
     const user = formatVisitanteUser(rows[0], identificador);
-    registerAccount({ rol: 'visitante', identificador, nombre: user.nombre, password, estado: 'Activa' });
+    await registerAccountDb({
+      rol: 'visitante',
+      rolBd: ROLE_TO_PG_ROLE.visitante,
+      identificador,
+      nombre: user.nombre,
+      password,
+      estado: 'Activa',
+    });
     const token = signToken(user);
     return { token, user };
   }
@@ -335,7 +342,14 @@ export async function register(body = {}) {
     });
 
     const user = formatGuiaUser(row, [...new Set(especialidades)], [...new Set(idiomas)], identificador);
-    registerAccount({ rol: 'guia', identificador, nombre: user.nombre, password, estado: 'Pendiente' });
+    await registerAccountDb({
+      rol: 'guia',
+      rolBd: ROLE_TO_PG_ROLE.guia,
+      identificador,
+      nombre: user.nombre,
+      password,
+      estado: 'Pendiente',
+    });
     return {
       mensaje: 'Solicitud de registro de guía recibida. Queda Pendiente hasta aprobación del Administrador.',
       estado: 'Pendiente',
@@ -375,8 +389,9 @@ export async function register(body = {}) {
   );
 
   const user = formatComercioUser(rows[0]);
-  registerAccount({
+  await registerAccountDb({
     rol: 'comercio_aliado',
+    rolBd: ROLE_TO_PG_ROLE.comercio_aliado,
     identificador,
     nombre: user.nombre,
     password,
@@ -410,7 +425,7 @@ export async function registerInstitucion(body = {}) {
   }
 
   const rif = rif_institucion.trim();
-  if (getAccount('institucion', rif)) {
+  if (await getAccountDb('institucion', rif)) {
     throw createHttpError(409, 'Ya existe una cuenta registrada para ese RIF institucional.');
   }
 
@@ -430,7 +445,14 @@ export async function registerInstitucion(body = {}) {
   );
 
   const user = formatInstitucionUser(rows[0]);
-  registerAccount({ rol: 'institucion', identificador: rif, nombre: user.nombre, password, estado: 'Activa' });
+  await registerAccountDb({
+    rol: 'institucion',
+    rolBd: ROLE_TO_PG_ROLE.institucion,
+    identificador: rif,
+    nombre: user.nombre,
+    password,
+    estado: 'Activa',
+  });
   return { user };
 }
 
@@ -560,12 +582,12 @@ export async function changePassword(user, { actual, nueva } = {}) {
   if (!actual || !nueva || String(nueva).length < 6) {
     throw createHttpError(400, 'Debes indicar tu contraseña actual y una nueva de al menos 6 caracteres.');
   }
-  changeAccountPassword(user.rol, user.identificador, actual, nueva);
+  await changeAccountPasswordDb(user.rol, user.identificador, actual, nueva);
   return { mensaje: 'Contraseña actualizada correctamente (RF-08).' };
 }
 
 export async function deactivateOwnAccount(user) {
-  const updated = updateAccountStatus(user.rol, user.identificador, 'Baja');
+  const updated = await updateAccountStatusDb(user.rol, user.identificador, 'Baja');
   return {
     mensaje: 'Cuenta dada de baja correctamente (RF-09). Ya no podrás iniciar sesión con este identificador.',
     cuenta: updated,
@@ -573,7 +595,7 @@ export async function deactivateOwnAccount(user) {
 }
 
 export async function listAccounts(queryParams = {}) {
-  const all = listStoredAccounts({
+  const all = await listAccountsDb({
     rol: queryParams.rol,
     estado: queryParams.estado,
     q: queryParams.q,
@@ -599,14 +621,14 @@ export async function listAccounts(queryParams = {}) {
 }
 
 export async function changeAccountStatus(rol, identificador, estado) {
-  return updateAccountStatus(rol, identificador, estado);
+  return updateAccountStatusDb(rol, identificador, estado);
 }
 
 export async function removeAccount(rol, identificador) {
   if (rol === 'administrador' && identificador === 'ADMIN-RV-01') {
     throw createHttpError(409, 'No se puede eliminar la cuenta administrativa principal.');
   }
-  return deleteAccount(rol, identificador);
+  return deleteAccountDb(rol, identificador);
 }
 
 export async function listGuias() {
@@ -616,4 +638,140 @@ export async function listGuias() {
      ORDER BY id_guia ASC`
   );
   return rows;
+}
+
+const VALID_PG_ROLES = [
+  'rol_invitado',
+  'rol_visitante',
+  'rol_guia',
+  'rol_comercio',
+  'rol_institucion',
+  'rol_administrador',
+];
+
+const SECURITY_VIEWS = [
+  {
+    nombre: 'v_andres_alertas_activas_publico',
+    descripcion: 'Incidencias verificadas activas/vencidas sin reportante ni preliminares',
+  },
+  {
+    nombre: 'v_andres_evaluaciones_publico',
+    descripcion: 'Reseñas verificadas con autor anónimo (inicial y país)',
+  },
+  {
+    nombre: 'v_andres_visitantes_publico',
+    descripcion: 'Directorio de visitantes con documento enmascarado y sin PII médica/teléfono',
+  },
+  {
+    nombre: 'v_andres_credenciales_validador',
+    descripcion: 'Credenciales para validación en taquilla/guía sin monto abonado',
+  },
+  {
+    nombre: 'v_andres_audit_trail_admin',
+    descripcion: 'Audit Trail administrativo que une bitácora y cuentas (sin clave_cifrada)',
+  },
+];
+
+export async function listAuditTrail(queryParams = {}) {
+  const conditions = [];
+  const params = [];
+
+  if (queryParams.operacion) {
+    params.push(String(queryParams.operacion).trim().toUpperCase());
+    conditions.push(`operacion = $${params.length}`);
+  }
+  if (queryParams.tabla) {
+    params.push(`%${String(queryParams.tabla).trim()}%`);
+    conditions.push(`esquema_tabla ILIKE $${params.length}`);
+  }
+  if (queryParams.q) {
+    params.push(`%${String(queryParams.q).trim()}%`);
+    const idx = params.length;
+    conditions.push(
+      `(COALESCE(usuario_app, '') ILIKE $${idx} OR clave_registro ILIKE $${idx} OR resumen_cambio ILIKE $${idx})`
+    );
+  }
+
+  const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const { page, limit, offset } = parsePagination(queryParams);
+
+  const countRes = await query(
+    `SELECT COUNT(*)::INTEGER AS total FROM v_andres_audit_trail_admin ${whereClause}`,
+    params
+  );
+  const total = countRes.rows[0]?.total ?? 0;
+
+  const listParams = [...params, limit, offset];
+  const { rows } = await query(
+    `SELECT *
+     FROM v_andres_audit_trail_admin
+     ${whereClause}
+     ORDER BY fecha_hora DESC, id_evento DESC
+     LIMIT $${listParams.length - 1} OFFSET $${listParams.length}`,
+    listParams
+  );
+
+  return {
+    data: rows,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
+}
+
+export async function sincronizarVigenciasCursor() {
+  const { rows } = await query('CALL sp_andres_sincronizar_vigencias_cursor($1::INTEGER, $2::INTEGER)', [
+    0,
+    0,
+  ]);
+  const res = rows[0] ?? { p_incidencias_vencidas: 0, p_credenciales_vencidas: 0 };
+  return {
+    incidencias_vencidas: res.p_incidencias_vencidas ?? 0,
+    credenciales_vencidas: res.p_credenciales_vencidas ?? 0,
+    mensaje: `Cursor ejecutado en PostgreSQL: ${res.p_incidencias_vencidas ?? 0} incidencia(s) y ${res.p_credenciales_vencidas ?? 0} credencial(es) actualizadas.`,
+  };
+}
+
+export async function getSecurityViewsOverview(user) {
+  const pgRole = VALID_PG_ROLES.includes(user?.pg_role) ? user.pg_role : 'rol_invitado';
+
+  return withTransaction(async (client) => {
+    await client.query(`SET LOCAL ROLE ${pgRole}`);
+    const views = [];
+
+    for (const viewDef of SECURITY_VIEWS) {
+      await client.query('SAVEPOINT sp_check_view');
+      try {
+        const { rows } = await client.query(
+          `SELECT COUNT(*)::INTEGER AS total FROM ${viewDef.nombre}`
+        );
+        await client.query('RELEASE SAVEPOINT sp_check_view');
+        views.push({
+          ...viewDef,
+          autorizada: true,
+          registros: rows[0]?.total ?? 0,
+        });
+      } catch {
+        await client.query('ROLLBACK TO SAVEPOINT sp_check_view');
+        await client.query('RELEASE SAVEPOINT sp_check_view');
+        views.push({
+          ...viewDef,
+          autorizada: false,
+          registros: null,
+        });
+      }
+    }
+
+    const { rows: roleInfo } = await client.query(
+      'SELECT SESSION_USER AS session_user, CURRENT_USER AS current_role'
+    );
+    return {
+      sessionUser: roleInfo[0]?.session_user ?? null,
+      activePgRole: roleInfo[0]?.current_role ?? pgRole,
+      views,
+    };
+  });
 }

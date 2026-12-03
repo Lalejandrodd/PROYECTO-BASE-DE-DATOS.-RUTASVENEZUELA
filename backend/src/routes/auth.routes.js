@@ -33,6 +33,15 @@ router.delete(
   authController.deleteAccount
 );
 
+router.get('/auditoria', authenticate, authorize('administrador'), authController.listAuditTrail);
+router.post(
+  '/auditoria/sincronizar',
+  authenticate,
+  authorize('administrador', 'institucion'),
+  authController.sincronizarVigenciasCursor
+);
+router.get('/vistas-seguridad', authenticate, authController.getSecurityViewsOverview);
+
 router.get('/guias', authController.listGuias);
 
 export default router;
