@@ -1,12 +1,14 @@
-// Contexto de autenticación y sesión por rol | Autor: Andrés Gil (Equipo 9)
+// Contexto de autenticación y sesión JWT por rol | Autor: Andrés E. Gil B. (Equipo 9)
 // Maneja los actores del sistema (visitante, guia, comercio_aliado, institucion, administrador)
-// con persistencia local mientras se conecta el backend real.
+// persistiendo tanto el perfil como el token JWT real devuelto por /api/auth/login.
 
 import { createContext, useContext, useState } from 'react';
+import { authApi, DEMO_LOGIN_PAYLOADS } from '../api/andresApi.js';
 
 const STORAGE_KEY = 'rv_sesion_activa';
+const TOKEN_KEY = 'rv_token';
 
-// Cuentas demo tomadas de 09_insert_andres_actores.sql y 11_insert_vias_paradas_experiencias.sql
+// Cuentas demo de referencia (alineadas con backend/src/utils/credentialStore.js)
 export const CUENTAS_DEMO = {
   visitante: {
     rol: 'visitante',
@@ -14,13 +16,8 @@ export const CUENTAS_DEMO = {
     id_visitante: 1,
     tipo_doc_visitante: 'cédula',
     nro_doc_visitante: '18456321',
-    identificador: 'Cédula · 18456321',
+    identificador: 'cédula:18456321',
     nombre: 'María Fernanda Rodríguez Pérez',
-    pais_de_origen: 'Venezuela',
-    idioma_nativo: 'español',
-    grupo_sanguineo: 'O+',
-    accesibilidad_visitante: 'ninguna',
-    telefono_visitante: '+58-412-5551234',
     pg_role: 'rol_visitante',
   },
   guia: {
@@ -29,39 +26,24 @@ export const CUENTAS_DEMO = {
     id_guia: 1,
     nro_rtn: 'RTN-0012345',
     licencia: 'LIC-2019-0456',
-    identificador: 'RTN-0012345 · LIC-2019-0456',
+    identificador: 'RTN-0012345|LIC-2019-0456',
     nombre: 'Guía Nacional de Turismo',
-    acreditacion: 'Guía Nacional de Turismo',
-    zona: 'Distrito Capital',
-    anos_de_trayectoria: 8,
-    tarifa_horaria: 15.0,
-    especialidades: ['historia colonial', 'patrimonio urbano'],
-    idiomas: ['español', 'inglés'],
     pg_role: 'rol_guia',
   },
   comercio_aliado: {
     rol: 'comercio_aliado',
     rolLabel: 'Comercio Aliado',
     rif_comercio_aliado: 'J-30123456-7',
-    identificador: 'RIF · J-30123456-7',
+    identificador: 'J-30123456-7',
     nombre: 'Arepera La Candelaria C.A.',
-    categoria_comercio_aliado: 'restaurante',
-    aforo: 40,
-    nro_permiso_sanitario: 'PS-DC-2024-0156',
-    hora_apertura_comercio_aliado: '07:00',
-    hora_cierre_comercio_aliado: '21:00',
-    cuenta_bancaria: '01340123456789012345',
     pg_role: 'rol_comercio',
   },
   institucion: {
     rol: 'institucion',
     rolLabel: 'Institución Pública',
-    rif_institucion: 'G-20000002-5',
-    identificador: 'RIF · G-20000002-5',
-    nombre: 'Instituto del Patrimonio Cultural',
-    nivel_de_competencia: 'nacional',
-    funcionario_designado: 'Lic. Marta Quintero',
-    decreto_de_adscripcion: 'Decreto N.º 2.345, Gaceta Oficial 40.215',
+    rif_institucion: 'G-20000001-0',
+    identificador: 'G-20000001-0',
+    nombre: 'Instituto Nacional de Turismo',
     pg_role: 'rol_institucion',
   },
   administrador: {
@@ -73,38 +55,89 @@ export const CUENTAS_DEMO = {
   },
 };
 
+function readInitialSession() {
+  try {
+    const savedUser = localStorage.getItem(STORAGE_KEY);
+    const savedToken = localStorage.getItem(TOKEN_KEY);
+    if (!savedUser || !savedToken) {
+      if (savedUser) localStorage.removeItem(STORAGE_KEY);
+      if (savedToken) localStorage.removeItem(TOKEN_KEY);
+      return { user: null, token: null };
+    }
+    return { user: JSON.parse(savedUser), token: savedToken };
+  } catch {
+    return { user: null, token: null };
+  }
+}
+
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [session, setSession] = useState(readInitialSession);
 
-  const login = (sessionData) => {
-    setUser(sessionData);
+  const login = (sessionData, jwtToken) => {
+    const nextToken = jwtToken ?? session.token ?? null;
+    setSession({ user: sessionData, token: nextToken });
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(sessionData));
+      if (nextToken) localStorage.setItem(TOKEN_KEY, nextToken);
     } catch {
       // ignore storage errors
     }
+  };
+
+  const updateUser = (partialOrFullUser) => {
+    setSession((prev) => {
+      if (!prev.user) return prev;
+      const nextUser =
+        typeof partialOrFullUser === 'function'
+          ? partialOrFullUser(prev.user)
+          : partialOrFullUser?.rol
+            ? partialOrFullUser
+            : { ...prev.user, ...partialOrFullUser };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextUser));
+      } catch {
+        // ignore storage errors
+      }
+      return { ...prev, user: nextUser };
+    });
   };
 
   const logout = () => {
-    setUser(null);
+    setSession({ user: null, token: null });
     try {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(TOKEN_KEY);
     } catch {
       // ignore storage errors
     }
   };
 
+  const loginDemoRole = async (rol) => {
+    const payload = DEMO_LOGIN_PAYLOADS[rol];
+    if (!payload) {
+      throw new Error(`No hay credenciales demo configuradas para el rol "${rol}".`);
+    }
+    const res = await authApi.login(payload);
+    login(res.user, res.token);
+    return { ok: true, user: res.user };
+  };
+
+  const { user, token } = session;
+
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: Boolean(user), login, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isAuthenticated: Boolean(user && token),
+        login,
+        updateUser,
+        logout,
+        loginDemoRole,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

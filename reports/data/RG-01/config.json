@@ -1,0 +1,17 @@
+{
+  "name": "RG-01",
+  "engine": "handlebars",
+  "recipe": "chrome-pdf",
+  "chrome": {
+    "landscape": false,
+    "format": "Letter",
+    "marginTop": "14mm",
+    "marginRight": "14mm",
+    "marginBottom": "16mm",
+    "marginLeft": "14mm",
+    "printBackground": true
+  },
+  "shortid": "rv-rg-01",
+  "_id": "rv-tpl-rg-01",
+  "$entitySet": "templates"
+}
