@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import './Header.css';
 
 /* Menú de Reportes por rol/audiencia.
@@ -32,16 +33,21 @@ const leftIn = (el, root) => {
   return x;
 };
 
-export default function Header({ profileTo = '/iniciar-sesion' }) {
+export default function Header() {
+  const { user, isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   /* dropdown Reportes en la barra top */
   const [repOpen, setRepOpen] = useState(false);
   /* acordeón Reportes dentro del menu-panel (scroll/mobile) */
   const [repPanelOpen, setRepPanelOpen] = useState(false);
+  /* menú desplegable del icono de perfil */
+  const [profileOpen, setProfileOpen] = useState(false);
   const bar = useRef(null);
   const btn = useRef(null);
   const items = useRef([]);
+  const profileRef = useRef(null);
 
   useEffect(() => {
     const onScroll = () => {
@@ -59,14 +65,22 @@ export default function Header({ profileTo = '/iniciar-sesion' }) {
         setOpen(false);
         setRepOpen(false);
         setRepPanelOpen(false);
+        setProfileOpen(false);
+      }
+    };
+    const onOutsideClick = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setProfileOpen(false);
       }
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onOutsideClick);
     return () => {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onOutsideClick);
     };
   }, []);
 
@@ -100,7 +114,7 @@ export default function Header({ profileTo = '/iniciar-sesion' }) {
             aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={open}
             aria-controls="menu-panel"
-            onClick={() => { setOpen((o) => !o); setRepPanelOpen(false); }}
+            onClick={() => { setOpen((o) => !o); setRepPanelOpen(false); setProfileOpen(false); }}
           >
             <span className="icon icon--menu">menu</span>
             <span className="icon icon--close">close</span>
@@ -154,9 +168,62 @@ export default function Header({ profileTo = '/iniciar-sesion' }) {
         </nav>
 
         <div className="site-header__actions">
-          <Link to={profileTo} className="icon-btn" aria-label="Mi cuenta">
-            <span className="icon">account_circle</span>
-          </Link>
+          {!isAuthenticated ? (
+            <div className="header-auth-btns">
+              <Link to="/iniciar-sesion" className="header-auth-btn">
+                Iniciar sesión
+              </Link>
+              <Link to="/crear-cuenta" className="header-auth-btn header-auth-btn--primary">
+                Registrarse
+              </Link>
+            </div>
+          ) : (
+            <div className="profile-menu-wrap" ref={profileRef}>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Menú de cuenta"
+                aria-expanded={profileOpen}
+                aria-haspopup="menu"
+                onClick={() => setProfileOpen((v) => !v)}
+              >
+                <span className="icon">account_circle</span>
+              </button>
+
+              <div
+                className={`profile-dropdown__menu${profileOpen ? ' is-open' : ''}`}
+                role="menu"
+                aria-label="Opciones de cuenta"
+              >
+                <div className="profile-dropdown__head">
+                  <strong>{user?.nombre}</strong>
+                  <span>{user?.rolLabel}</span>
+                </div>
+                <Link to="/panel" role="menuitem" onClick={() => setProfileOpen(false)}>
+                  <span className="icon">dashboard</span>
+                  Mi panel
+                </Link>
+                <Link to="/mi-perfil" role="menuitem" onClick={() => setProfileOpen(false)}>
+                  <span className="icon">manage_accounts</span>
+                  Configuración de la cuenta
+                </Link>
+                <div className="profile-dropdown__divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="profile-dropdown__logout"
+                  onClick={() => {
+                    setProfileOpen(false);
+                    logout();
+                    navigate('/iniciar-sesion');
+                  }}
+                >
+                  <span className="icon">logout</span>
+                  Cerrar sesión
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -202,6 +269,22 @@ export default function Header({ profileTo = '/iniciar-sesion' }) {
               )}
             </li>
           ))}
+          {!isAuthenticated && (
+            <>
+              <li className="menu-panel__auth-sep">
+                <NavLink to="/iniciar-sesion" onClick={() => setOpen(false)}>
+                  <span className="icon">login</span>
+                  Iniciar sesión
+                </NavLink>
+              </li>
+              <li>
+                <NavLink to="/crear-cuenta" onClick={() => setOpen(false)}>
+                  <span className="icon">person_add</span>
+                  Registrarse
+                </NavLink>
+              </li>
+            </>
+          )}
         </ul>
       </nav>
     </header>

@@ -3,7 +3,7 @@
 // de actores y validaciones de formato de la Primera Entrega (RU6, RU7, RU8, R28, R23, R31).
 
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import { authApi } from '../api/andresApi';
 import { useAuth } from '../context/AuthContext';
@@ -22,19 +22,19 @@ const ROLES_LOGIN = [
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isAuthenticated, login, logout } = useAuth();
+  const { isAuthenticated, login } = useAuth();
 
   const [rol, setRol] = useState('visitante');
 
   // Campos de identificación dinámicos según el actor seleccionado (W01 / RF-05)
   const [tipoDoc, setTipoDoc] = useState('cédula');
-  const [nroDoc, setNroDoc] = useState('18456321');
-  const [nroRtn, setNroRtn] = useState('RTN-0012345');
-  const [licencia, setLicencia] = useState('LIC-2019-0456');
-  const [rif, setRif] = useState('J-30123456-7');
-  const [adminUser, setAdminUser] = useState('ADMIN-RV-01');
+  const [nroDoc, setNroDoc] = useState('');
+  const [nroRtn, setNroRtn] = useState('');
+  const [licencia, setLicencia] = useState('');
+  const [rif, setRif] = useState('');
+  const [adminUser, setAdminUser] = useState('');
 
-  const [password, setPassword] = useState('demo1234');
+  const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [recordarme, setRecordarme] = useState(true);
 
@@ -42,13 +42,20 @@ export default function Login() {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  if (isAuthenticated) {
+    return <Navigate to="/panel" replace />;
+  }
+
   const handleRolChange = (nuevoRol) => {
     setRol(nuevoRol);
+    setNroDoc('');
+    setNroRtn('');
+    setLicencia('');
+    setRif('');
+    setAdminUser('');
+    setPassword('');
     setErrorMsg('');
     setSuccessMsg('');
-    if (nuevoRol === 'comercio_aliado') setRif('J-30123456-7');
-    if (nuevoRol === 'institucion') setRif('G-20000001-0');
-    setPassword(nuevoRol === 'administrador' ? 'admin1234' : 'demo1234');
   };
 
   const validarIdentificador = () => {
@@ -126,44 +133,6 @@ export default function Login() {
   return (
     <Layout>
       <div className="auth-wrap">
-        {isAuthenticated && (
-          <div className="session-banner">
-            <div>
-              <strong>Sesión activa:</strong> {user.nombre} ·{' '}
-              <span className="badge badge--warn">{user.rolLabel}</span>{' '}
-              <small style={{ opacity: 0.85 }}>({user.identificador} · {user.pg_role})</small>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem' }}>
-              <button
-                type="button"
-                className="btn btn--sm"
-                onClick={() => navigate('/panel')}
-              >
-                Ir a Mi Panel
-              </button>
-              <Link to="/credenciales" className="btn btn--ghost btn--sm">
-                Credenciales
-              </Link>
-              <Link to="/incidencias" className="btn btn--ghost btn--sm">
-                Incidencias
-              </Link>
-              <Link to="/resenas" className="btn btn--ghost btn--sm">
-                Reseñas
-              </Link>
-              <button
-                type="button"
-                className="btn btn--ghost btn--sm"
-                onClick={() => {
-                  logout();
-                  setSuccessMsg('');
-                }}
-              >
-                Cerrar sesión
-              </button>
-            </div>
-          </div>
-        )}
-
         <section className="auth-card" aria-labelledby="login-heading">
           {/* Columna izquierda fotográfica igual al mockup de Iniciar sesión */}
           <div className="auth-card__hero">
@@ -258,7 +227,7 @@ export default function Login() {
                         value={nroDoc}
                         onChange={(e) => setNroDoc(e.target.value)}
                         placeholder={
-                          tipoDoc === 'cédula' ? '18456321' : 'XK987654'
+                          tipoDoc === 'cédula' ? 'Ej. 18456321' : 'Ej. XK987654'
                         }
                         required
                       />
@@ -278,7 +247,7 @@ export default function Login() {
                         type="text"
                         value={nroRtn}
                         onChange={(e) => setNroRtn(e.target.value)}
-                        placeholder="RTN-0012345"
+                        placeholder="Ej. RTN-0012345"
                         required
                       />
                     </div>
@@ -293,7 +262,7 @@ export default function Login() {
                         type="text"
                         value={licencia}
                         onChange={(e) => setLicencia(e.target.value)}
-                        placeholder="LIC-2019-0456"
+                        placeholder="Ej. LIC-2019-0456"
                         required
                       />
                     </div>
@@ -319,8 +288,8 @@ export default function Login() {
                       onChange={(e) => setRif(e.target.value)}
                       placeholder={
                         rol === 'comercio_aliado'
-                          ? 'J-30123456-7'
-                          : 'G-20000002-5'
+                          ? 'Ej. J-30123456-7'
+                          : 'Ej. G-20000001-0'
                       }
                       required
                     />
@@ -340,7 +309,7 @@ export default function Login() {
                       type="text"
                       value={adminUser}
                       onChange={(e) => setAdminUser(e.target.value)}
-                      placeholder="ADMIN-RV-01"
+                      placeholder="Ej. ADMIN-RV-01"
                       required
                     />
                   </div>
@@ -403,8 +372,7 @@ export default function Login() {
               <strong>Regla del sistema (RF-05 / RU6–RU8):</strong> El
               identificador cambia según el rol elegido: Visitante (tipo y
               número de documento), Guía (número RTN y código de licencia),
-              Comercio aliado e Institución (RIF). Cuentas demo en BD:{' '}
-              <code>demo1234</code> (actores) y <code>admin1234</code> (<code>ADMIN-RV-01</code>).
+              Comercio aliado e Institución (RIF).
             </div>
 
             <div className="auth-footer-links">

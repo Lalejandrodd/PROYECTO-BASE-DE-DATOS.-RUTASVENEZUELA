@@ -3,7 +3,7 @@
 // y los formularios completos con todas las columnas y restricciones de R27, R28-R30, R23 y R31.
 
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import { authApi } from '../api/andresApi';
 import { useAuth } from '../context/AuthContext';
@@ -57,7 +57,7 @@ export default function CrearCuenta() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialRol = searchParams.get('rol') || null;
-  const { user, token, login } = useAuth();
+  const { user, token, isAuthenticated, login } = useAuth();
 
   // Si es null muestra la pantalla "Crear cuenta — Únete a RutasVenezuela" con los 4 botones del mockup
   const [actorActivo, setActorActivo] = useState(initialRol);
@@ -337,6 +337,10 @@ export default function CrearCuenta() {
       setSubmitting(false);
     }
   };
+
+  if (isAuthenticated && user?.rol !== 'administrador') {
+    return <Navigate to="/panel" replace />;
+  }
 
   return (
     <Layout>
