@@ -18,6 +18,14 @@ import {
   pasaporteApi,
 } from '../api/andresApi';
 import { useAuth } from '../context/AuthContext';
+import {
+  translateAuditOp,
+  translateDbUser,
+  translatePgRole,
+  translateRole,
+  translateTable,
+  translateView,
+} from '../utils/traduccionesAndres';
 import bgHero from '../assets/bg-hacienda-la-trinidad.jpg';
 
 function buildInitialPerfil(user) {
@@ -544,11 +552,15 @@ function SeguridadAdminTab({ token }) {
       >
         <div>
           <h1 style={{ fontSize: '1.65rem', marginBottom: '.25rem' }}>
-            Seguridad Lógica y Audit Trail (PostgreSQL)
+            Seguridad y Auditoría del Sistema
           </h1>
           <p style={{ margin: 0, color: 'rgba(14,20,16,.7)' }}>
-            Conexión no-DBA: <strong>{state.vistasInfo?.sessionUser ?? 'usr_app_rv'}</strong> · Rol
-            activo: <strong>{state.vistasInfo?.activePgRole ?? 'rol_administrador'}</strong>
+            Conexión segura:{' '}
+            <strong>{translateDbUser(state.vistasInfo?.sessionUser ?? 'usr_app_rv')}</strong> · Rol
+            activo:{' '}
+            <strong>
+              {translatePgRole(state.vistasInfo?.activePgRole ?? 'rol_administrador')}
+            </strong>
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem' }}>
@@ -581,7 +593,7 @@ function SeguridadAdminTab({ token }) {
 
       {/* Vistas de seguridad habilitadas para el rol activo */}
       <h2 style={{ fontSize: '1.15rem', marginBottom: '.65rem' }}>
-        Vistas de seguridad por rol (`v_andres_*`)
+        Vistas de seguridad por rol
       </h2>
       <div className="table-card" style={{ marginBottom: '1.5rem' }}>
         <div className="table-scroll">
@@ -598,12 +610,12 @@ function SeguridadAdminTab({ token }) {
               {(state.vistasInfo?.views ?? []).map((v) => (
                 <tr key={v.nombre}>
                   <td>
-                    <code>{v.nombre}</code>
+                    <strong>{translateView(v.nombre)}</strong>
                   </td>
                   <td>{v.descripcion}</td>
                   <td>
                     <span className={`badge ${v.autorizada ? 'badge--ok' : 'badge--warn'}`}>
-                      {v.autorizada ? 'Autorizada' : 'Bloqueada (42501)'}
+                      {v.autorizada ? 'Autorizada' : 'Bloqueada'}
                     </span>
                   </td>
                   <td>{v.autorizada ? v.registros : '—'}</td>
@@ -614,9 +626,9 @@ function SeguridadAdminTab({ token }) {
         </div>
       </div>
 
-      {/* Cuentas en seguridad.cuenta_usuario */}
+      {/* Cuentas protegidas */}
       <h2 style={{ fontSize: '1.15rem', marginBottom: '.65rem' }}>
-        Cuentas protegidas (`seguridad.cuenta_usuario`, claves cifradas con scrypt)
+        Cuentas protegidas (claves cifradas)
       </h2>
       <div className="table-card" style={{ marginBottom: '1.5rem' }}>
         <div className="table-scroll">
@@ -625,7 +637,7 @@ function SeguridadAdminTab({ token }) {
               <tr>
                 <th>Usuario</th>
                 <th>Nombre</th>
-                <th>Rol App / BD</th>
+                <th>Rol</th>
                 <th>Estado</th>
                 <th>Último acceso</th>
               </tr>
@@ -636,12 +648,10 @@ function SeguridadAdminTab({ token }) {
                 return (
                   <tr key={key}>
                     <td>
-                      <code>{c.identificador}</code>
+                      <strong>{c.identificador}</strong>
                     </td>
                     <td>{c.nombre}</td>
-                    <td>
-                      {c.rol} · <code>{c.pg_role}</code>
-                    </td>
+                    <td>{translateRole(c.rol)}</td>
                     <td>
                       <select
                         className="input-field"
@@ -679,7 +689,7 @@ function SeguridadAdminTab({ token }) {
         }}
       >
         <h2 style={{ fontSize: '1.15rem', margin: 0 }}>
-          Audit Trail en vivo (`v_andres_audit_trail_admin`)
+          Bitácora de auditoría en vivo
         </h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
           <label htmlFor="audit-op-filter" style={{ fontSize: '.88rem' }}>
@@ -695,7 +705,7 @@ function SeguridadAdminTab({ token }) {
             <option value="">Todas</option>
             {OPERACIONES_AUDITORIA.filter(Boolean).map((op) => (
               <option key={op} value={op}>
-                {op}
+                {translateAuditOp(op)}
               </option>
             ))}
           </select>
@@ -715,9 +725,9 @@ function SeguridadAdminTab({ token }) {
                 <tr>
                   <th>Fecha / Hora</th>
                   <th>Operación</th>
-                  <th>Tabla</th>
-                  <th>Clave</th>
-                  <th>Usuario / Rol BD</th>
+                  <th>Módulo</th>
+                  <th>Registro</th>
+                  <th>Usuario</th>
                   <th>Resumen</th>
                 </tr>
               </thead>
@@ -726,16 +736,13 @@ function SeguridadAdminTab({ token }) {
                   <tr key={ev.id_evento}>
                     <td>{fmtDateTime(ev.fecha_hora)}</td>
                     <td>
-                      <span className="badge badge--ok">{ev.operacion}</span>
+                      <span className="badge badge--ok">{translateAuditOp(ev.operacion)}</span>
                     </td>
+                    <td>{translateTable(ev.esquema_tabla)}</td>
+                    <td>{ev.clave_registro}</td>
                     <td>
-                      <code>{ev.esquema_tabla}</code>
-                    </td>
-                    <td>
-                      <code>{ev.clave_registro}</code>
-                    </td>
-                    <td>
-                      {ev.usuario_app ?? ev.usuario_bd} · <code>{ev.rol_ejecucion}</code>
+                      {ev.usuario_app ?? translateDbUser(ev.usuario_bd)} ·{' '}
+                      {translatePgRole(ev.rol_ejecucion)}
                     </td>
                     <td>{ev.resumen_cambio}</td>
                   </tr>
