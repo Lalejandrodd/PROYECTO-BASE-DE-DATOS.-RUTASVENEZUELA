@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
+import { useApi } from '../hooks/useApi';
 import logo from '../assets/rv-logo-beige.svg';
 import bgTrinidad from '../assets/bg-hacienda-la-trinidad.jpg';
 import bgGuacamayas from '../assets/bg-guacamayas.jpg';
@@ -13,8 +14,7 @@ const HERO_SLIDES = [
   { src: bgMapa, alt: 'Mapa patrimonial de Venezuela' },
 ];
 
-// Rutas destacadas de ejemplo tomadas de las especificaciones y mockups
-const RUTAS_DESTACADAS = [
+const RUTAS_DESTACADAS_FALLBACK = [
   {
     id: 1,
     nombre: 'Ruta del Cacao',
@@ -51,6 +51,40 @@ export default function Home() {
   const [q, setQ] = useState('');
   const [slide, setSlide] = useState(0);
   const navigate = useNavigate();
+  const { data: rutasApi } = useApi('/rutas');
+
+  const rutasDestacadas = useMemo(() => {
+    if (!Array.isArray(rutasApi) || rutasApi.length === 0) {
+      return RUTAS_DESTACADAS_FALLBACK;
+    }
+    return [...rutasApi]
+      .sort(
+        (a, b) =>
+          Number(b.calificacion ?? 0) - Number(a.calificacion ?? 0) ||
+          (b.hitos?.length ?? 0) - (a.hitos?.length ?? 0)
+      )
+      .slice(0, 3)
+      .map((r) => {
+        const dif = r.nivel_dificultad
+          ? r.nivel_dificultad.charAt(0).toUpperCase() + r.nivel_dificultad.slice(1)
+          : 'Media';
+        const hitosArr = Array.isArray(r.hitos) ? r.hitos : [];
+        const resumenHitos = hitosArr.length
+          ? `Incluye ${hitosArr.slice(0, 3).map((h) => h.nombre_hito).join(', ')}${hitosArr.length > 3 ? '…' : ''}.`
+          : `Ruta ${r.tipo?.toLowerCase() ?? 'turística'} en ${r.nombre_estado}.`;
+        return {
+          id: `${r.id_estado}-${r.id_municipio}-${r.id_ruta}`,
+          nombre: r.nombre_ruta,
+          ubicacion: `${r.nombre_municipio}, ${r.nombre_estado}`,
+          duracion: `${r.duracion_estimada} min`,
+          dificultad: dif,
+          hitos: hitosArr.length,
+          calificacion: r.calificacion ?? '—',
+          descripcion: r.objetivo || resumenHitos,
+          to: `/rutas?ruta=${r.id_estado}-${r.id_municipio}-${r.id_ruta}`,
+        };
+      });
+  }, [rutasApi]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -132,8 +166,13 @@ export default function Home() {
         </div>
 
         <div className="featured__grid">
-          {RUTAS_DESTACADAS.map((ruta) => (
-            <article key={ruta.id} className="route-card">
+          {rutasDestacadas.map((ruta) => (
+            <article
+              key={ruta.id}
+              className="route-card"
+              onClick={() => navigate(ruta.to ?? `/rutas?q=${encodeURIComponent(ruta.nombre)}`)}
+              style={{ cursor: 'pointer' }}
+            >
               <div className="route-card__header">
                 <span className="route-card__tag">{ruta.dificultad}</span>
                 <span className="route-card__rating">

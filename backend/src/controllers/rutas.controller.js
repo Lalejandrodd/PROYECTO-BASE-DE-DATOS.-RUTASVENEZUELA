@@ -19,14 +19,27 @@ export const getRutas = asyncHandler(async (req, res) => {
            e.nombre_estado, m.nombre_municipio,
            CASE WHEN rf.id_ruta IS NOT NULL THEN 'Fija' ELSE 'Dinámica' END AS tipo,
            rf.guia_curador,
+           COALESCE(fp.calificacion_promedio, 0) AS calificacion,
+           COALESCE(fp.seguridad_promedio, 0)    AS seguridad,
+           COALESCE(fp.total_resenas, 0)         AS resenas_count,
            COALESCE(
              array_agg(DISTINCT rdp.preferencias_de_transporte)
                FILTER (WHERE rdp.preferencias_de_transporte IS NOT NULL),
              '{}'
            ) AS preferencias,
            COALESCE(
-             json_agg(
-               json_build_object(
+             array_agg(DISTINCT v.nombre_via)
+               FILTER (WHERE v.nombre_via IS NOT NULL),
+             '{}'
+           ) AS vias,
+           COALESCE(
+             array_agg(DISTINCT pt.nombre_parada)
+               FILTER (WHERE pt.nombre_parada IS NOT NULL),
+             '{}'
+           ) AS paradas,
+           COALESCE(
+             jsonb_agg(
+               DISTINCT jsonb_build_object(
                  'orden_recorrido', i.orden_recorrido,
                  'id_estado', i.id_estado_hito,
                  'id_municipio', i.id_municipio_hito,
@@ -37,7 +50,7 @@ export const getRutas = asyncHandler(async (req, res) => {
                  'es_libre_acceso', h.es_libre_acceso,
                  'hora_apertura_hito', h.hora_apertura_hito,
                  'horario_cierre_hito', h.horario_cierre_hito
-               ) ORDER BY i.orden_recorrido
+               )
              ) FILTER (WHERE i.orden_recorrido IS NOT NULL),
              '[]'
            ) AS hitos
@@ -57,15 +70,32 @@ export const getRutas = asyncHandler(async (req, res) => {
       LEFT JOIN parroquia p_h    ON  h.id_estado = p_h.id_estado
                                  AND h.id_municipio = p_h.id_municipio
                                  AND h.id_parroquia = p_h.id_parroquia
+      LEFT JOIN comprende comp   ON  comp.id_estado = r.id_estado
+                                 AND comp.id_municipio = r.id_municipio
+                                 AND comp.id_ruta = r.id_ruta
+      LEFT JOIN via v            ON  comp.id_via = v.id_via
+      LEFT JOIN transborda_en te ON  te.id_estado = r.id_estado
+                                 AND te.id_municipio = r.id_municipio
+                                 AND te.id_ruta = r.id_ruta
+      LEFT JOIN parada_trasbordo pt ON te.codigo_oficial = pt.codigo_oficial
+      LEFT JOIN LATERAL fn_promedio_ruta(r.id_estado, r.id_municipio, r.id_ruta) fp ON TRUE
      ${where}
      GROUP BY r.id_estado, r.id_municipio, r.id_ruta,
-              e.nombre_estado, m.nombre_municipio, rf.id_ruta, rf.guia_curador
+              e.nombre_estado, m.nombre_municipio, rf.id_ruta, rf.guia_curador,
+              fp.calificacion_promedio, fp.seguridad_promedio, fp.total_resenas
      ORDER BY e.nombre_estado, r.nombre_ruta
   `, params);
 
+  const ordenadas = rows.map((r) => ({
+    ...r,
+    hitos: Array.isArray(r.hitos)
+      ? [...r.hitos].sort((a, b) => a.orden_recorrido - b.orden_recorrido)
+      : [],
+  }));
+
   const resultado = tipo
-    ? rows.filter((r) => r.tipo.toLowerCase() === tipo.toLowerCase())
-    : rows;
+    ? ordenadas.filter((r) => r.tipo.toLowerCase() === tipo.toLowerCase())
+    : ordenadas;
 
   ok(res, enriquecerRutas(resultado));
 });

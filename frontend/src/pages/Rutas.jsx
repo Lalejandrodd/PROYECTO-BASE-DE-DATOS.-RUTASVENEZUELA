@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import DataTable from '../components/common/DataTable';
@@ -14,8 +14,9 @@ export default function Rutas() {
   const RUTAS_ALL = rutasData ?? [];
   const ESTADOS_ALL = estadosData ?? [];
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get('q') ?? '';
+  const rutaParam = searchParams.get('ruta') ?? '';
 
   const [busqueda, setBusqueda] = useState(initialQuery);
   const [estadosSeleccionados, setEstadosSeleccionados] = useState([]);
@@ -33,6 +34,17 @@ export default function Rutas() {
   // Ruta seleccionada para ver su ficha de detalle (Descripción, Itinerario, Hitos, Comentarios)
   const [rutaActiva, setRutaActiva] = useState(null);
   const [tabDetalle, setTabDetalle] = useState('descripcion');
+
+  useEffect(() => {
+    if (!rutaParam || RUTAS_ALL.length === 0) return;
+    const encontrada = RUTAS_ALL.find(
+      (r) => `${r.id_estado}-${r.id_municipio}-${r.id_ruta}` === rutaParam
+    );
+    if (encontrada) {
+      setRutaActiva(encontrada);
+      setTabDetalle('descripcion');
+    }
+  }, [rutaParam, RUTAS_ALL]);
 
   const toggleEstado = (nombreEstado) => {
     setPagina(1);
@@ -57,10 +69,10 @@ export default function Rutas() {
     return RUTAS_ALL.filter((r) => {
       const matchQuery =
         !q ||
-        r.nombre_ruta.toLowerCase().includes(q) ||
-        r.nombre_estado.toLowerCase().includes(q) ||
-        r.nombre_municipio.toLowerCase().includes(q) ||
-        r.descripcion.toLowerCase().includes(q);
+        (r.nombre_ruta ?? '').toLowerCase().includes(q) ||
+        (r.nombre_estado ?? '').toLowerCase().includes(q) ||
+        (r.nombre_municipio ?? '').toLowerCase().includes(q) ||
+        (r.descripcion ?? '').toLowerCase().includes(q);
 
       const matchEstado =
         estadosSeleccionados.length === 0 ||
@@ -98,6 +110,7 @@ export default function Rutas() {
       return sortDir === 'asc' ? valA - valB : valB - valA;
     });
   }, [
+    RUTAS_ALL,
     busqueda,
     estadosSeleccionados,
     dificultadFiltro,
@@ -137,7 +150,10 @@ export default function Rutas() {
             <button
               type="button"
               className="btn btn--outline btn--sm"
-              onClick={() => setRutaActiva(null)}
+              onClick={() => {
+                setRutaActiva(null);
+                if (rutaParam) setSearchParams({});
+              }}
             >
               <span className="icon">arrow_back</span> Volver al catálogo de
               rutas
@@ -336,7 +352,7 @@ export default function Rutas() {
                 <h3 style={{ marginBottom: '.75rem' }}>
                   Vías que Comprende la Ruta (R17 COMPRENDE)
                 </h3>
-                {rutaActiva.vias.length > 0 ? (
+                {Array.isArray(rutaActiva.vias) && rutaActiva.vias.length > 0 ? (
                   <ul style={{ display: 'grid', gap: '.5rem' }}>
                     {rutaActiva.vias.map((v) => (
                       <li
@@ -370,7 +386,7 @@ export default function Rutas() {
                 <h3 style={{ marginBottom: '.75rem' }}>
                   Paradas de Transbordo (R22 TRANSBORDA_EN)
                 </h3>
-                {rutaActiva.paradas.length > 0 ? (
+                {Array.isArray(rutaActiva.paradas) && rutaActiva.paradas.length > 0 ? (
                   <ul style={{ display: 'grid', gap: '.5rem' }}>
                     {rutaActiva.paradas.map((p, idx) => (
                       <li

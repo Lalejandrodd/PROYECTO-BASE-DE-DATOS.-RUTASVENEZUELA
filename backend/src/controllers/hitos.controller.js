@@ -120,8 +120,8 @@ export const createHito = asyncHandler(async (req, res) => {
     return hitoRow;
   });
 
-  // Buscar imagen en Wikimedia Commons para el nuevo hito sin bloquear la respuesta
-  sincronizarImagenHito(result.nombre_hito).catch(() => {});
+  // Buscar imagen en Wikimedia Commons para devolver el hito ya enriquecido
+  await sincronizarImagenHito(result.nombre_hito).catch(() => {});
 
   created(res, enriquecerHito(result));
 });
