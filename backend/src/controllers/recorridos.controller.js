@@ -83,17 +83,22 @@ export const iniciarRecorrido = asyncHandler(async (req, res) => {
   const iv = Number(id_visitante) || 1;
 
   const result = await withTransaction(async (client) => {
-    const { rows: ruta } = await client.query(`
-      SELECT 1 FROM ruta WHERE id_estado = $1 AND id_municipio = $2 AND id_ruta = $3
-    `, [ie, im, ir]);
-    if (ruta.length === 0) throw notFoundError('Ruta no encontrada.');
+    try {
+      await client.query('CALL sp_iniciar_recorrido($1, $2, $3, $4)', [iv, ie, im, ir]);
+    } catch (err) {
+      if (err.message?.includes('no existe')) {
+        throw notFoundError('Ruta no encontrada.');
+      }
+      throw err;
+    }
 
-    const ahora = new Date();
     const { rows: [inserted] } = await client.query(`
-      INSERT INTO completa (id_visitante, id_estado, id_municipio, id_ruta, fecha_hora_inicio, fecha_hora_fin)
-      VALUES ($1, $2, $3, $4, $5, NULL)
-      RETURNING *
-    `, [iv, ie, im, ir, ahora]);
+      SELECT * FROM completa
+       WHERE id_visitante = $1 AND id_estado = $2 AND id_municipio = $3 AND id_ruta = $4
+         AND fecha_hora_fin IS NULL
+       ORDER BY fecha_hora_inicio DESC
+       LIMIT 1
+    `, [iv, ie, im, ir]);
 
     return inserted;
   });
@@ -122,23 +127,28 @@ export const finalizarRecorrido = asyncHandler(async (req, res) => {
   }
   const [iv, ie, im, ir, ts] = partes;
   const inicio = new Date(ts);
-  const ahora = new Date();
 
-  const { rows } = await query(`
-    UPDATE completa
-       SET fecha_hora_fin = $1
-     WHERE id_visitante = $2
-       AND id_estado = $3
-       AND id_municipio = $4
-       AND id_ruta = $5
-       AND fecha_hora_inicio = $6
-       AND fecha_hora_fin IS NULL
-     RETURNING *
-  `, [ahora, iv, ie, im, ir, inicio]);
+  const row = await withTransaction(async (client) => {
+    try {
+      await client.query(
+        'CALL sp_finalizar_recorrido($1, $2, $3, $4, $5)',
+        [iv, ie, im, ir, inicio]
+      );
+    } catch (err) {
+      if (err.message?.includes('No existe un recorrido en curso')) {
+        throw notFoundError('Recorrido en curso no encontrado.');
+      }
+      throw err;
+    }
 
-  if (rows.length === 0) {
-    throw notFoundError('Recorrido en curso no encontrado.');
-  }
+    const { rows: [updated] } = await client.query(`
+      SELECT * FROM completa
+       WHERE id_visitante = $1 AND id_estado = $2 AND id_municipio = $3
+         AND id_ruta = $4 AND fecha_hora_inicio = $5
+    `, [iv, ie, im, ir, inicio]);
 
-  ok(res, rows[0]);
+    return updated;
+  });
+
+  ok(res, row);
 });

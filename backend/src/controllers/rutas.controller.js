@@ -7,18 +7,21 @@ export const getRutas = asyncHandler(async (req, res) => {
   const { id_estado, id_municipio, tipo, nivel_dificultad } = req.query;
   const conds = [];
   const params = [];
-  if (id_estado)        { params.push(Number(id_estado));    conds.push(`r.id_estado = $${params.length}`); }
-  if (id_municipio)     { params.push(Number(id_municipio)); conds.push(`r.id_municipio = $${params.length}`); }
-  if (nivel_dificultad) { params.push(nivel_dificultad);     conds.push(`r.nivel_dificultad = $${params.length}`); }
+  if (id_estado)        { params.push(Number(id_estado));    conds.push(`vp.id_estado = $${params.length}`); }
+  if (id_municipio)     { params.push(Number(id_municipio)); conds.push(`vp.id_municipio = $${params.length}`); }
+  if (nivel_dificultad) { params.push(nivel_dificultad);     conds.push(`vp.nivel_dificultad = $${params.length}`); }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
 
   const { rows } = await query(`
-    SELECT r.id_estado, r.id_municipio, r.id_ruta,
-           r.nombre_ruta, r.duracion_estimada, r.nivel_dificultad,
-           r.mejor_horario_inicio,
-           e.nombre_estado, m.nombre_municipio,
-           CASE WHEN rf.id_ruta IS NOT NULL THEN 'Fija' ELSE 'Dinámica' END AS tipo,
-           rf.guia_curador,
+    SELECT vp.id_estado, vp.id_municipio, vp.id_ruta,
+           vp.nombre_ruta, vp.duracion_estimada, vp.nivel_dificultad,
+           vp.mejor_horario_inicio,
+           vp.nombre_estado, vp.nombre_municipio,
+           vp.tipo_ruta AS tipo,
+           vp.guia_curador,
+           fp.calificacion_promedio AS calificacion,
+           fp.seguridad_promedio AS seguridad,
+           fp.total_resenas AS resenas_count,
            COALESCE(
              array_agg(DISTINCT rdp.preferencias_de_transporte)
                FILTER (WHERE rdp.preferencias_de_transporte IS NOT NULL),
@@ -41,15 +44,14 @@ export const getRutas = asyncHandler(async (req, res) => {
              ) FILTER (WHERE i.orden_recorrido IS NOT NULL),
              '[]'
            ) AS hitos
-      FROM ruta r
-      JOIN estado e    USING (id_estado)
-      JOIN municipio m USING (id_estado, id_municipio)
-      LEFT JOIN ruta_fija rf     USING (id_estado, id_municipio, id_ruta)
-      LEFT JOIN ruta_dinamica rd USING (id_estado, id_municipio, id_ruta)
-      LEFT JOIN ruta_dinamica_preferencias rdp USING (id_estado, id_municipio, id_ruta)
-      LEFT JOIN incluye i        ON  i.id_estado_ruta = r.id_estado
-                                 AND i.id_municipio_ruta = r.id_municipio
-                                 AND i.id_ruta = r.id_ruta
+      FROM v_rutas_publico vp
+      LEFT JOIN LATERAL fn_promedio_ruta(vp.id_estado, vp.id_municipio, vp.id_ruta) fp ON TRUE
+      LEFT JOIN ruta_dinamica_preferencias rdp ON rdp.id_estado = vp.id_estado
+                                              AND rdp.id_municipio = vp.id_municipio
+                                              AND rdp.id_ruta = vp.id_ruta
+      LEFT JOIN incluye i        ON  i.id_estado_ruta = vp.id_estado
+                                 AND i.id_municipio_ruta = vp.id_municipio
+                                 AND i.id_ruta = vp.id_ruta
       LEFT JOIN hito h           ON  i.id_estado_hito = h.id_estado
                                  AND i.id_municipio_hito = h.id_municipio
                                  AND i.id_parroquia = h.id_parroquia
@@ -58,9 +60,12 @@ export const getRutas = asyncHandler(async (req, res) => {
                                  AND h.id_municipio = p_h.id_municipio
                                  AND h.id_parroquia = p_h.id_parroquia
      ${where}
-     GROUP BY r.id_estado, r.id_municipio, r.id_ruta,
-              e.nombre_estado, m.nombre_municipio, rf.id_ruta, rf.guia_curador
-     ORDER BY e.nombre_estado, r.nombre_ruta
+     GROUP BY vp.id_estado, vp.id_municipio, vp.id_ruta,
+              vp.nombre_ruta, vp.duracion_estimada, vp.nivel_dificultad,
+              vp.mejor_horario_inicio, vp.nombre_estado, vp.nombre_municipio,
+              vp.tipo_ruta, vp.guia_curador,
+              fp.calificacion_promedio, fp.seguridad_promedio, fp.total_resenas
+     ORDER BY vp.nombre_estado, vp.nombre_ruta
   `, params);
 
   const resultado = tipo

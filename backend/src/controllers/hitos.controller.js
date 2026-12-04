@@ -7,35 +7,23 @@ export const getHitos = asyncHandler(async (req, res) => {
   const { id_estado, id_municipio, id_parroquia, estado_operativo, categoria } = req.query;
   const conds = [];
   const params = [];
-  if (id_estado)        { params.push(Number(id_estado));    conds.push(`h.id_estado = $${params.length}`); }
-  if (id_municipio)     { params.push(Number(id_municipio)); conds.push(`h.id_municipio = $${params.length}`); }
-  if (id_parroquia)     { params.push(Number(id_parroquia)); conds.push(`h.id_parroquia = $${params.length}`); }
-  if (estado_operativo) { params.push(estado_operativo);     conds.push(`h.estado_operativo_hito = $${params.length}`); }
-  if (categoria)        { params.push(categoria);            conds.push(`hc.categoria_hito = $${params.length}`); }
+  if (id_estado)        { params.push(Number(id_estado));    conds.push(`id_estado = $${params.length}`); }
+  if (id_municipio)     { params.push(Number(id_municipio)); conds.push(`id_municipio = $${params.length}`); }
+  if (id_parroquia)     { params.push(Number(id_parroquia)); conds.push(`id_parroquia = $${params.length}`); }
+  if (estado_operativo) { params.push(estado_operativo);     conds.push(`estado_operativo_hito = $${params.length}`); }
+  if (categoria)        { params.push(categoria);            conds.push(`$${params.length} = ANY(categorias)`); }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
 
   const { rows } = await query(`
-    SELECT h.id_estado, h.id_municipio, h.id_parroquia, h.id_hito,
-           h.nombre_hito, h.latitud_hito, h.longitud_hito, h.elevacion_hito,
-           h.estado_operativo_hito, h.es_libre_acceso,
-           h.hora_apertura_hito, h.horario_cierre_hito,
-           p.nombre_parroquia, m.nombre_municipio, e.nombre_estado,
-           COALESCE(
-             json_agg(DISTINCT hc.categoria_hito)
-               FILTER (WHERE hc.categoria_hito IS NOT NULL),
-             '[]'
-           ) AS categorias,
-           COUNT(DISTINCT pa.id_recurso_tridimensional)::int AS anclajes_count
-      FROM hito h
-      JOIN parroquia p USING (id_estado, id_municipio, id_parroquia)
-      JOIN municipio m USING (id_estado, id_municipio)
-      JOIN estado e    USING (id_estado)
-      LEFT JOIN hito_categoria hc USING (id_estado, id_municipio, id_parroquia, id_hito)
-      LEFT JOIN punto_de_anclaje pa USING (id_estado, id_municipio, id_parroquia, id_hito)
+    SELECT id_estado, id_municipio, id_parroquia, id_hito,
+           nombre_hito, latitud_hito, longitud_hito, elevacion_hito,
+           estado_operativo_hito, es_libre_acceso,
+           hora_apertura_hito, horario_cierre_hito,
+           nombre_parroquia, nombre_municipio, nombre_estado,
+           categorias, anclajes_count
+      FROM v_hitos_publico
      ${where}
-     GROUP BY h.id_estado, h.id_municipio, h.id_parroquia, h.id_hito,
-              p.nombre_parroquia, m.nombre_municipio, e.nombre_estado
-     ORDER BY e.nombre_estado, m.nombre_municipio, h.nombre_hito
+     ORDER BY nombre_estado, nombre_municipio, nombre_hito
   `, params);
   ok(res, enriquecerHitos(rows));
 });

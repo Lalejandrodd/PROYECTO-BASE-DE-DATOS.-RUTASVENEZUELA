@@ -307,6 +307,190 @@ BEFORE INSERT OR UPDATE ON completa
 FOR EACH ROW
 EXECUTE FUNCTION fn_trg_rr5_completa();
 
+-- Especialización disjunta y total: toda RUTA debe estar en RUTA_FIJA XOR RUTA_DINAMICA
+CREATE OR REPLACE FUNCTION fn_trg_ruta_xor_subtipo()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_ie INTEGER;
+    v_im INTEGER;
+    v_ir INTEGER;
+    v_existe_ruta BOOLEAN;
+    v_fija INTEGER;
+    v_dinamica INTEGER;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        v_ie := OLD.id_estado;
+        v_im := OLD.id_municipio;
+        v_ir := OLD.id_ruta;
+    ELSE
+        v_ie := NEW.id_estado;
+        v_im := NEW.id_municipio;
+        v_ir := NEW.id_ruta;
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1 FROM ruta WHERE id_estado = v_ie AND id_municipio = v_im AND id_ruta = v_ir
+    ) INTO v_existe_ruta;
+
+    IF NOT v_existe_ruta THEN
+        RETURN NULL;
+    END IF;
+
+    SELECT COUNT(*)::int INTO v_fija
+      FROM ruta_fija WHERE id_estado = v_ie AND id_municipio = v_im AND id_ruta = v_ir;
+    SELECT COUNT(*)::int INTO v_dinamica
+      FROM ruta_dinamica WHERE id_estado = v_ie AND id_municipio = v_im AND id_ruta = v_ir;
+
+    IF (v_fija + v_dinamica) <> 1 THEN
+        RAISE EXCEPTION 'Especialización violada: la ruta (%, %, %) debe ser exactamente ruta_fija XOR ruta_dinamica (fija=%, dinamica=%).',
+            v_ie, v_im, v_ir, v_fija, v_dinamica;
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_ruta_xor_ruta ON ruta;
+CREATE CONSTRAINT TRIGGER trg_ruta_xor_ruta
+AFTER INSERT ON ruta
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_ruta_xor_subtipo();
+
+DROP TRIGGER IF EXISTS trg_ruta_xor_fija ON ruta_fija;
+CREATE CONSTRAINT TRIGGER trg_ruta_xor_fija
+AFTER INSERT OR UPDATE OR DELETE ON ruta_fija
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_ruta_xor_subtipo();
+
+DROP TRIGGER IF EXISTS trg_ruta_xor_dinamica ON ruta_dinamica;
+CREATE CONSTRAINT TRIGGER trg_ruta_xor_dinamica
+AFTER INSERT OR UPDATE OR DELETE ON ruta_dinamica
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_ruta_xor_subtipo();
+
+-- RH1: Todo HITO debe tener al menos una categoría en HITO_CATEGORIA
+CREATE OR REPLACE FUNCTION fn_trg_rh1_hito_categoria()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_ie INTEGER;
+    v_im INTEGER;
+    v_ip INTEGER;
+    v_ih INTEGER;
+    v_existe_hito BOOLEAN;
+    v_cnt INTEGER;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        v_ie := OLD.id_estado;
+        v_im := OLD.id_municipio;
+        v_ip := OLD.id_parroquia;
+        v_ih := OLD.id_hito;
+    ELSE
+        v_ie := NEW.id_estado;
+        v_im := NEW.id_municipio;
+        v_ip := NEW.id_parroquia;
+        v_ih := NEW.id_hito;
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1 FROM hito WHERE id_estado = v_ie AND id_municipio = v_im AND id_parroquia = v_ip AND id_hito = v_ih
+    ) INTO v_existe_hito;
+
+    IF NOT v_existe_hito THEN
+        RETURN NULL;
+    END IF;
+
+    SELECT COUNT(*)::int INTO v_cnt
+      FROM hito_categoria
+     WHERE id_estado = v_ie AND id_municipio = v_im AND id_parroquia = v_ip AND id_hito = v_ih;
+
+    IF v_cnt < 1 THEN
+        RAISE EXCEPTION 'RH1 violada: el hito (%, %, %, %) debe pertenecer al menos a una categoría.',
+            v_ie, v_im, v_ip, v_ih;
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_rh1_hito ON hito;
+CREATE CONSTRAINT TRIGGER trg_rh1_hito
+AFTER INSERT ON hito
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_rh1_hito_categoria();
+
+DROP TRIGGER IF EXISTS trg_rh1_hito_cat ON hito_categoria;
+CREATE CONSTRAINT TRIGGER trg_rh1_hito_cat
+AFTER INSERT OR UPDATE OR DELETE ON hito_categoria
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_rh1_hito_categoria();
+
+-- Participación mínima (1,n) en INCLUYE: toda RUTA debe incluir al menos un hito
+CREATE OR REPLACE FUNCTION fn_trg_ruta_min_incluye()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_ie INTEGER;
+    v_im INTEGER;
+    v_ir INTEGER;
+    v_existe_ruta BOOLEAN;
+    v_cnt INTEGER;
+BEGIN
+    IF TG_TABLE_NAME = 'ruta' THEN
+        v_ie := NEW.id_estado;
+        v_im := NEW.id_municipio;
+        v_ir := NEW.id_ruta;
+    ELSIF TG_OP = 'DELETE' THEN
+        v_ie := OLD.id_estado_ruta;
+        v_im := OLD.id_municipio_ruta;
+        v_ir := OLD.id_ruta;
+    ELSE
+        v_ie := NEW.id_estado_ruta;
+        v_im := NEW.id_municipio_ruta;
+        v_ir := NEW.id_ruta;
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1 FROM ruta WHERE id_estado = v_ie AND id_municipio = v_im AND id_ruta = v_ir
+    ) INTO v_existe_ruta;
+
+    IF NOT v_existe_ruta THEN
+        RETURN NULL;
+    END IF;
+
+    SELECT COUNT(*)::int INTO v_cnt
+      FROM incluye
+     WHERE id_estado_ruta = v_ie AND id_municipio_ruta = v_im AND id_ruta = v_ir;
+
+    IF v_cnt < 1 THEN
+        RAISE EXCEPTION 'Participación mínima violada: la ruta (%, %, %) debe incluir al menos un hito.',
+            v_ie, v_im, v_ir;
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_min_incluye_ruta ON ruta;
+CREATE CONSTRAINT TRIGGER trg_min_incluye_ruta
+AFTER INSERT ON ruta
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_ruta_min_incluye();
+
+DROP TRIGGER IF EXISTS trg_min_incluye_item ON incluye;
+CREATE CONSTRAINT TRIGGER trg_min_incluye_item
+AFTER DELETE ON incluye
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_ruta_min_incluye();
+
 -- ============================================================================
 -- 5. SEGURIDAD LÓGICA (DCL: Roles no-superusuario, GRANT y REVOKE)
 -- ============================================================================
