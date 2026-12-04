@@ -4,6 +4,7 @@ import Layout from '../components/layout/Layout';
 import DataTable from '../components/common/DataTable';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import { useApi } from '../hooks/useApi';
+import { useAuth } from '../context/AuthContext';
 import { REPORTES_CATALOGO } from '../data/mockData';
 import '../styles/views.css';
 import bannerReportes from '../assets/bg-hacienda-la-trinidad.jpg';
@@ -72,7 +73,9 @@ const haversine3D = (lat1, lng1, alt1, lat2, lng2, alt2) => {
 };
 
 export default function Reportes() {
+  const { user, isAuthenticated } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const rolActual = isAuthenticated && user?.rol ? user.rol : 'invitado';
   const rolUrl = (searchParams.get('rol') || 'visitante').toLowerCase();
   const codigoUrl = searchParams.get('codigo');
   const [codigoActivo, setCodigoActivo] = useState(
@@ -238,7 +241,11 @@ export default function Reportes() {
     );
 
   const infoActivo = REPORTES_VISITANTE.find((r) => r.codigo === codigoActivo);
-  const otroRol = rolUrl !== 'visitante' ? CATALOGO_OTROS_ROLES[rolUrl] : null;
+  const puedeVerOtroRol =
+    rolUrl !== 'visitante' &&
+    Boolean(CATALOGO_OTROS_ROLES[rolUrl]) &&
+    (rolActual === 'administrador' || rolActual === rolUrl);
+  const otroRol = puedeVerOtroRol ? CATALOGO_OTROS_ROLES[rolUrl] : null;
 
   const descargarReporteApi = () => {
     const slug = codigoActivo.toLowerCase().replace('-', '');
@@ -358,8 +365,8 @@ export default function Reportes() {
                           <div className="kv-box"><small>Coordenadas</small><strong>{hitoSel.latitud_hito}, {hitoSel.longitud_hito} · {hitoSel.elevacion_hito} m</strong></div>
                           <div className="kv-box"><small>Estado operativo</small><strong>{hitoSel.estado_operativo_hito}</strong></div>
                           <div className="kv-box"><small>Acceso</small><strong>{hitoSel.es_libre_acceso ? 'Libre acceso' : `${hitoSel.hora_apertura_hito} – ${hitoSel.horario_cierre_hito}`}</strong></div>
-                          <div className="kv-box"><small>Calificación promedio</small><strong>{rv01Data?.hito?.calificacion_promedio ?? '—'} ★</strong></div>
-                          <div className="kv-box"><small>Seguridad promedio</small><strong>{rv01Data?.hito?.seguridad_promedio ?? '—'} ★</strong></div>
+                          <div className="kv-box"><small>Calificación promedio</small><strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>{rv01Data?.hito?.calificacion_promedio ?? '—'} <span className="icon" style={{ color: 'var(--c-orange)', fontSize: '18px' }}>star</span></strong></div>
+                          <div className="kv-box"><small>Seguridad promedio</small><strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>{rv01Data?.hito?.seguridad_promedio ?? '—'} <span className="icon" style={{ color: 'var(--c-orange)', fontSize: '18px' }}>star</span></strong></div>
                           <div className="kv-box"><small>N.º de recursos AR</small><strong>{hitoSel.anclajes_count ?? rv01Data?.hito?.anclajes?.length ?? 0}</strong></div>
                           <div className="kv-box"><small>Incidencias activas</small><strong>{rv01Data?.incidencias_activas?.length ?? 0}</strong></div>
                         </div>
@@ -477,8 +484,8 @@ export default function Reportes() {
                     {codigoActivo === 'RV-04' && (
                       <>
                         <div className="kv-grid" style={{ marginBottom: '1rem' }}>
-                          <div className="kv-box"><small>Promedio de calificación</small><strong>{rv04Data?.resumen?.calificacion_promedio ?? 0} ★</strong></div>
-                          <div className="kv-box"><small>Promedio de seguridad</small><strong>{rv04Data?.resumen?.seguridad_promedio ?? 0} ★</strong></div>
+                          <div className="kv-box"><small>Promedio de calificación</small><strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>{rv04Data?.resumen?.calificacion_promedio ?? 0} <span className="icon" style={{ color: 'var(--c-orange)', fontSize: '18px' }}>star</span></strong></div>
+                          <div className="kv-box"><small>Promedio de seguridad</small><strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>{rv04Data?.resumen?.seguridad_promedio ?? 0} <span className="icon" style={{ color: 'var(--c-orange)', fontSize: '18px' }}>star</span></strong></div>
                           <div className="kv-box"><small>N.º de reseñas</small><strong>{rv04Data?.resumen?.total_resenas ?? 0}</strong></div>
                         </div>
                         <DataTable
@@ -616,7 +623,7 @@ export default function Reportes() {
                       {['monumento histórico', 'casco histórico', 'hacienda histórica', 'patrimonio natural', 'plaza', 'museo'].map((c) => (
                         <label key={c} className="filter-check">
                           <input type="checkbox" checked={intereses.includes(c)} onChange={() => toggleInteres(c)} />
-                          {c}
+                          {c.charAt(0).toUpperCase() + c.slice(1)}
                         </label>
                       ))}
                     </div>

@@ -6,10 +6,42 @@ import './Header.css';
 /* Menú de Reportes por rol/audiencia.
    Dentro de cada página de Reportes se eligen los RV individuales. */
 export const REPORTES_SUBMENU = [
-  { to: '/reportes?rol=visitante', label: 'Reportes del Visitante', icon: 'person' },
-  { to: '/reportes?rol=institucion', label: 'Reportes de Institución', icon: 'account_balance' },
-  { to: '/reportes?rol=guia', label: 'Reportes del Guía', icon: 'hiking' },
-  { to: '/reportes?rol=administrador', label: 'Reportes del Administrador', icon: 'admin_panel_settings' },
+  {
+    to: '/reportes?rol=visitante',
+    label: 'Reportes del Visitante',
+    icon: 'person',
+    roles: ['invitado', 'visitante', 'guia', 'comercio_aliado', 'institucion', 'administrador'],
+  },
+  {
+    to: '/mis-reportes',
+    label: 'Reportes del Comercio',
+    icon: 'storefront',
+    roles: ['comercio_aliado'],
+  },
+  {
+    to: '/reportes?rol=institucion',
+    label: 'Reportes de Institución',
+    icon: 'account_balance',
+    roles: ['institucion', 'administrador'],
+  },
+  {
+    to: '/reportes?rol=guia',
+    label: 'Reportes del Guía',
+    icon: 'hiking',
+    roles: ['guia', 'administrador'],
+  },
+  {
+    to: '/mis-reportes',
+    label: 'Reportes Operativos (RG/RC)',
+    icon: 'assessment',
+    roles: ['guia', 'administrador'],
+  },
+  {
+    to: '/reportes?rol=administrador',
+    label: 'Reportes del Administrador',
+    icon: 'admin_panel_settings',
+    roles: ['administrador'],
+  },
 ];
 
 export const NAV = [
@@ -102,6 +134,15 @@ export default function Header() {
     return () => window.removeEventListener('resize', measure);
   }, [measure]);
 
+  const rolActual = isAuthenticated && user?.rol ? user.rol : 'invitado';
+  const reportesVisibles = REPORTES_SUBMENU.filter((sub) => sub.roles.includes(rolActual));
+  const navItems = NAV.map((item) => {
+    if (!item.subitems) return item;
+    return reportesVisibles.length > 1
+      ? { ...item, subitems: reportesVisibles }
+      : { ...item, to: reportesVisibles[0]?.to ?? '/reportes?rol=visitante', subitems: undefined };
+  });
+
   const cls = `site-header${scrolled ? ' is-scrolled' : ''}${open ? ' is-open' : ''}`;
   return (
     <header className={cls}>
@@ -124,7 +165,7 @@ export default function Header() {
         {/* ── Barra superior (> 900 px y sin scroll) ── */}
         <nav className="site-nav" aria-label="Principal">
           <ul>
-            {NAV.map((n, i) => (
+            {navItems.map((n, i) => (
               <li
                 key={n.to}
                 ref={(el) => (items.current[i] = el)}
@@ -234,7 +275,7 @@ export default function Header() {
       {/* ── Menu-panel: scroll / mobile ── */}
       <nav id="menu-panel" className="menu-panel" aria-label="Menú" aria-hidden={!open}>
         <ul>
-          {NAV.map((n) => (
+          {navItems.map((n) => (
             <li key={n.to} className={n.subitems ? 'menu-panel__accordion' : undefined}>
               {n.subitems ? (
                 <>

@@ -488,8 +488,11 @@ export default function Hitos() {
                   </div>
                   <div className="kv-box">
                     <small>Valoración</small>
-                    <strong>
-                      ★ {hitoActivo.calificacion} ({hitoActivo.resenas} reseñas)
+                    <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <span className="icon" style={{ color: 'var(--c-orange)', fontSize: '18px' }}>
+                        star
+                      </span>
+                      {hitoActivo.calificacion} ({hitoActivo.resenas} reseñas)
                     </strong>
                   </div>
                 </div>

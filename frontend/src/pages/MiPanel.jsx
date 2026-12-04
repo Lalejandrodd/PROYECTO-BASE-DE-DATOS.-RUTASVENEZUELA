@@ -19,6 +19,26 @@ import {
 } from '../api/andresApi';
 import { useAuth } from '../context/AuthContext';
 import bgHero from '../assets/bg-hacienda-la-trinidad.jpg';
+import bgCascoHatillo from '../assets/bg-casco-historico-hatillo.jpg';
+import bgCasco from '../assets/bg-casco-historico.jpg';
+import bgGuacamayas from '../assets/bg-guacamayas.jpg';
+import bgMapa from '../assets/bg-mapa.jpg';
+import bgMaracaibo from '../assets/bg-maracaibo.jpg';
+import bgPalmeras from '../assets/bg-palmeras.jpg';
+import bgPlaya from '../assets/bg-playa.jpg';
+import bgTeatro from '../assets/bg-teatro.jpg';
+
+const BG_HERO_IMAGES = [
+  bgHero,
+  bgCascoHatillo,
+  bgCasco,
+  bgGuacamayas,
+  bgMapa,
+  bgMaracaibo,
+  bgPalmeras,
+  bgPlaya,
+  bgTeatro,
+];
 
 function buildInitialPerfil(user) {
   return {
@@ -760,6 +780,9 @@ export default function MiPanel({ initialTab = 'resumen' }) {
   const navigate = useNavigate();
 
   const [tab, setTab] = useState(initialTab);
+  const [welcomeImg] = useState(
+    () => BG_HERO_IMAGES[Math.floor(Math.random() * BG_HERO_IMAGES.length)]
+  );
   const [desde, setDesde] = useState('2026-01-01');
   const [hasta, setHasta] = useState('2026-12-31');
   const [reloadTick, setReloadTick] = useState(0);
@@ -933,7 +956,7 @@ export default function MiPanel({ initialTab = 'resumen' }) {
                   </div>
                 </div>
                 <img
-                  src={bgHero}
+                  src={welcomeImg}
                   alt="Patrimonio venezolano"
                   className="welcome-hero__img"
                 />

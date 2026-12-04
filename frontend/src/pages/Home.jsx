@@ -1,8 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import logo from '../assets/rv-logo-beige.svg';
+import bgTrinidad from '../assets/bg-hacienda-la-trinidad.jpg';
+import bgGuacamayas from '../assets/bg-guacamayas.jpg';
+import bgMapa from '../assets/bg-mapa.jpg';
 import './Home.css';
+
+const HERO_SLIDES = [
+  { src: bgTrinidad, alt: 'Hacienda La Trinidad, Venezuela' },
+  { src: bgGuacamayas, alt: 'Guacamayas sobre Caracas, Venezuela' },
+  { src: bgMapa, alt: 'Mapa patrimonial de Venezuela' },
+];
 
 // Rutas destacadas de ejemplo tomadas de las especificaciones y mockups
 const RUTAS_DESTACADAS = [
@@ -40,7 +49,15 @@ const RUTAS_DESTACADAS = [
 
 export default function Home() {
   const [q, setQ] = useState('');
+  const [slide, setSlide] = useState(0);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, []);
 
   const buscar = (e) => {
     e.preventDefault();
@@ -51,8 +68,19 @@ export default function Home() {
 
   return (
     <Layout flush>
-      {/* Sección Hero con imagen de la Hacienda La Trinidad, overlay ink y logo grande */}
+      {/* Sección Hero con slider suave cada 5 s, overlay ink y logo grande */}
       <section className="hero" aria-labelledby="hero-titulo">
+        <div className="hero__slides" aria-hidden="true">
+          {HERO_SLIDES.map((s, idx) => (
+            <img
+              key={s.alt}
+              src={s.src}
+              alt=""
+              className={`hero__slide${idx === slide ? ' is-active' : ''}`}
+            />
+          ))}
+        </div>
+
         <div className="hero__content">
           <h1 id="hero-titulo">
             <img src={logo} alt="RutasVenezuela" className="hero__logo" />
@@ -74,6 +102,20 @@ export default function Home() {
               <span className="icon">search</span>
             </button>
           </form>
+        </div>
+
+        <div className="hero__dots" role="tablist" aria-label="Imágenes destacadas">
+          {HERO_SLIDES.map((s, idx) => (
+            <button
+              key={s.alt}
+              type="button"
+              role="tab"
+              aria-selected={idx === slide}
+              aria-label={`Ver imagen ${idx + 1}: ${s.alt}`}
+              className={`hero__dot${idx === slide ? ' is-active' : ''}`}
+              onClick={() => setSlide(idx)}
+            />
+          ))}
         </div>
       </section>
 

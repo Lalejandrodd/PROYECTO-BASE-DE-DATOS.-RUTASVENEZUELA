@@ -421,8 +421,8 @@ export default function Rutas() {
                       </span>
                     </div>
                     <p style={{ margin: '0 0 .5rem' }}>«{ev.opinion}»</p>
-                    <small style={{ color: 'rgba(14,20,16,.65)' }}>
-                      Calificación: {ev.calificacion}/5 ★ · Seguridad percibida:{' '}
+                    <small style={{ color: 'rgba(14,20,16,.65)', display: 'inline-flex', alignItems: 'center', gap: '.25rem', flexWrap: 'wrap' }}>
+                      Calificación: {ev.calificacion}/5 <span className="icon" style={{ color: 'var(--c-orange)', fontSize: '15px' }}>star</span> · Seguridad percibida:{' '}
                       {ev.seguridad_percibida}/5 · Fecha: {ev.fecha_emision}
                     </small>
                   </article>
@@ -595,7 +595,7 @@ export default function Rutas() {
                   aria-label="Ordenar rutas por"
                 >
                   <option value="calificacion:desc">
-                    Ordenar: Mejor valoradas ★
+                    Ordenar: Mejor valoradas
                   </option>
                   <option value="duracion_estimada:asc">
                     Duración: Menor a mayor
@@ -759,7 +759,12 @@ export default function Rutas() {
                   {
                     key: 'calificacion',
                     label: 'Calificación',
-                    render: (r) => `★ ${r.calificacion}`,
+                    render: (r) => (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+                        <span className="icon" style={{ color: 'var(--c-orange)', fontSize: '16px' }}>star</span>
+                        {r.calificacion}
+                      </span>
+                    ),
                   },
                   {
                     key: 'acciones',

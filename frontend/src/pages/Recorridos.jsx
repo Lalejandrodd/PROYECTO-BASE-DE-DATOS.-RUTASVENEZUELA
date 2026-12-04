@@ -6,7 +6,7 @@ import LoadingOverlay from '../components/common/LoadingOverlay';
 import { api } from '../api/client';
 import { useApi } from '../hooks/useApi';
 import '../styles/views.css';
-import bannerRecorridos from '../assets/bg-casco-historico.jpg';
+import bannerRecorridos from '../assets/bg-mapa.jpg';
 
 /* ==========================================================================
    Helpers

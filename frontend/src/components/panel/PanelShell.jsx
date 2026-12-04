@@ -6,10 +6,8 @@ import '../../styles/views.css';
 import '../../styles/andres-modules.css';
 
 export default function PanelShell({ children }) {
-  const { user, logout, loginDemoRole } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [switching, setSwitching] = useState(false);
-  const [switchError, setSwitchError] = useState('');
 
   const iniciales = (user?.nombre ?? 'RV')
     .split(' ')
@@ -37,18 +35,6 @@ export default function PanelShell({ children }) {
     { to: '/resenas', icon: 'rate_review', label: 'Mis evaluaciones' },
     { to: '/mi-perfil', icon: 'manage_accounts', label: 'Mi perfil' },
   ];
-
-  const handleSwitchDemo = async (nuevoRol) => {
-    setSwitchError('');
-    setSwitching(true);
-    try {
-      await loginDemoRole(nuevoRol);
-    } catch (err) {
-      setSwitchError(err.message || 'No se pudo cambiar de rol.');
-    } finally {
-      setSwitching(false);
-    }
-  };
 
   const handleLogout = () => {
     logout();
@@ -85,31 +71,10 @@ export default function PanelShell({ children }) {
         </nav>
 
         <div className="panel-switcher">
-          <label htmlFor="demo-role-select">
-            {switching ? 'Autenticando rol...' : 'Cambiar rol demo (BD real)'}
-          </label>
-          <select
-            id="demo-role-select"
-            value={user?.rol ?? 'visitante'}
-            disabled={switching}
-            onChange={(e) => handleSwitchDemo(e.target.value)}
-          >
-            <option value="visitante">Visitante (María)</option>
-            <option value="guia">Guía Turístico</option>
-            <option value="comercio_aliado">Comercio Aliado</option>
-            <option value="institucion">Institución Pública</option>
-            <option value="administrador">Administrador</option>
-          </select>
-          {switchError && (
-            <small style={{ color: '#fecaca', display: 'block', marginTop: '.25rem' }}>
-              {switchError}
-            </small>
-          )}
-
           <button
             type="button"
             className="btn btn--ghost btn--sm"
-            style={{ width: '100%', justifyContent: 'center', marginTop: '.35rem' }}
+            style={{ width: '100%', justifyContent: 'center' }}
             onClick={handleLogout}
           >
             <span className="icon">logout</span> Cerrar sesión
