@@ -74,7 +74,9 @@ export const rv01 = asyncHandler(async (req, res) => {
       JOIN ruta r ON i.id_estado_ruta = r.id_estado
                  AND i.id_municipio_ruta = r.id_municipio
                  AND i.id_ruta = r.id_ruta
-      LEFT JOIN ruta_fija rf USING (id_estado, id_municipio, id_ruta)
+      LEFT JOIN ruta_fija rf ON  rf.id_estado = r.id_estado
+                             AND rf.id_municipio = r.id_municipio
+                             AND rf.id_ruta = r.id_ruta
      WHERE i.id_estado_hito=$1 AND i.id_municipio_hito=$2 AND i.id_parroquia=$3 AND i.id_hito=$4
      ORDER BY r.nombre_ruta
   `, key);
@@ -128,7 +130,9 @@ export const rv02 = asyncHandler(async (req, res) => {
       FROM ruta r
       JOIN estado e    USING (id_estado)
       JOIN municipio m USING (id_estado, id_municipio)
-      LEFT JOIN ruta_fija rf USING (id_estado, id_municipio, id_ruta)
+      LEFT JOIN ruta_fija rf ON  rf.id_estado = r.id_estado
+                             AND rf.id_municipio = r.id_municipio
+                             AND rf.id_ruta = r.id_ruta
       LEFT JOIN incluye i ON i.id_estado_ruta=r.id_estado AND i.id_municipio_ruta=r.id_municipio AND i.id_ruta=r.id_ruta
       LEFT JOIN hito h ON i.id_estado_hito=h.id_estado AND i.id_municipio_hito=h.id_municipio
                       AND i.id_parroquia=h.id_parroquia AND i.id_hito=h.id_hito

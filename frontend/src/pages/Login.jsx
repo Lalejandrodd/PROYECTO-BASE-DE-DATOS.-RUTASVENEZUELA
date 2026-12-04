@@ -227,7 +227,7 @@ export default function Login() {
                         value={nroDoc}
                         onChange={(e) => setNroDoc(e.target.value)}
                         placeholder={
-                          tipoDoc === 'cédula' ? 'Ej. 18456321' : 'Ej. XK987654'
+                          tipoDoc === 'cédula' ? 'Ej. 10000000' : 'Ej. AB123456'
                         }
                         required
                       />
@@ -247,7 +247,7 @@ export default function Login() {
                         type="text"
                         value={nroRtn}
                         onChange={(e) => setNroRtn(e.target.value)}
-                        placeholder="Ej. RTN-0012345"
+                        placeholder="Ej. RTN-0000000"
                         required
                       />
                     </div>
@@ -262,7 +262,7 @@ export default function Login() {
                         type="text"
                         value={licencia}
                         onChange={(e) => setLicencia(e.target.value)}
-                        placeholder="Ej. LIC-2019-0456"
+                        placeholder="Ej. LIC-2025-0000"
                         required
                       />
                     </div>
@@ -288,8 +288,8 @@ export default function Login() {
                       onChange={(e) => setRif(e.target.value)}
                       placeholder={
                         rol === 'comercio_aliado'
-                          ? 'Ej. J-30123456-7'
-                          : 'Ej. G-20000001-0'
+                          ? 'Ej. J-00000000-0'
+                          : 'Ej. G-00000000-0'
                       }
                       required
                     />
@@ -309,7 +309,7 @@ export default function Login() {
                       type="text"
                       value={adminUser}
                       onChange={(e) => setAdminUser(e.target.value)}
-                      placeholder="Ej. ADMIN-RV-01"
+                      placeholder="Ej. ADMIN-00"
                       required
                     />
                   </div>

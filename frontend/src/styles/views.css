@@ -387,6 +387,10 @@
   border-bottom: 1px solid rgba(14, 20, 16, 0.08);
 }
 
+.data-table td code {
+  overflow-wrap: anywhere;
+}
+
 .data-table th {
   background: var(--c-sand-soft);
   font-weight: 700;
@@ -655,7 +659,7 @@
 /* Mi Panel (Dashboard con sidebar verde bosque como en el mockup) */
 .dashboard-shell {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 260px minmax(0, 1fr);
   background: var(--c-sand-soft);
   border-radius: 26px;
   overflow: hidden;
@@ -725,6 +729,7 @@
 }
 
 .dashboard-main {
+  min-width: 0;
   padding: 2.2rem 2.5rem;
 }
 

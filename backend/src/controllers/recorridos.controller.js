@@ -38,7 +38,9 @@ export const getRecorridos = asyncHandler(async (_req, res) => {
       JOIN ruta r      USING (id_estado, id_municipio, id_ruta)
       JOIN estado e    ON c.id_estado = e.id_estado
       JOIN municipio m ON c.id_estado = m.id_estado AND c.id_municipio = m.id_municipio
-      LEFT JOIN ruta_fija rf USING (id_estado, id_municipio, id_ruta)
+      LEFT JOIN ruta_fija rf ON  rf.id_estado = r.id_estado
+                             AND rf.id_municipio = r.id_municipio
+                             AND rf.id_ruta = r.id_ruta
       LEFT JOIN incluye i    ON  i.id_estado_ruta = r.id_estado
                              AND i.id_municipio_ruta = r.id_municipio
                              AND i.id_ruta = r.id_ruta

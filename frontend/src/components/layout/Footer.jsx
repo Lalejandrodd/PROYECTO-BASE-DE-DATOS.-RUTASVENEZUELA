@@ -1,11 +1,18 @@
 import { Link } from 'react-router-dom';
 import logo from '../../assets/rv-logo-hueso.svg';
+import { useAuth } from '../../context/AuthContext';
 import { NAV } from './Header';
 import './Footer.css';
 
-const CUENTA = [
+const CUENTA_GUEST = [
   { to: '/iniciar-sesion', label: 'Iniciar sesión' },
   { to: '/crear-cuenta', label: 'Crear cuenta' },
+  { to: '/reportar-incidencia', label: 'Reportar incidencia' },
+];
+
+const CUENTA_AUTH = [
+  { to: '/panel', label: 'Mi panel' },
+  { to: '/mi-perfil', label: 'Mi cuenta' },
   { to: '/reportar-incidencia', label: 'Reportar incidencia' },
 ];
 
@@ -17,6 +24,9 @@ const AUTORES = [
 ];
 
 export default function Footer() {
+  const { isAuthenticated } = useAuth();
+  const cuentaLinks = isAuthenticated ? CUENTA_AUTH : CUENTA_GUEST;
+
   return (
     <footer className="site-footer">
       <div className="wrap site-footer__grid">
@@ -44,7 +54,7 @@ export default function Footer() {
         <nav aria-label="Cuenta">
           <h2>Cuenta</h2>
           <ul>
-            {CUENTA.map((n) => (
+            {cuentaLinks.map((n) => (
               <li key={n.to}>
                 <Link to={n.to}>{n.label}</Link>
               </li>
