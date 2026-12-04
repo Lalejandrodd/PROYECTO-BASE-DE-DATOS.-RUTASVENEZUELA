@@ -168,62 +168,66 @@ export default function Header() {
         </nav>
 
         <div className="site-header__actions">
-          {!isAuthenticated ? (
-            <div className="header-auth-btns">
-              <Link to="/iniciar-sesion" className="header-auth-btn">
-                Iniciar sesión
-              </Link>
-              <Link to="/crear-cuenta" className="header-auth-btn header-auth-btn--primary">
-                Registrarse
-              </Link>
-            </div>
-          ) : (
-            <div className="profile-menu-wrap" ref={profileRef}>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Menú de cuenta"
-                aria-expanded={profileOpen}
-                aria-haspopup="menu"
-                onClick={() => setProfileOpen((v) => !v)}
-              >
-                <span className="icon">account_circle</span>
-              </button>
+          <div className="profile-menu-wrap" ref={profileRef}>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={isAuthenticated ? 'Menú de cuenta' : 'Mi cuenta'}
+              aria-expanded={profileOpen}
+              aria-haspopup="menu"
+              onClick={() => setProfileOpen((v) => !v)}
+            >
+              <span className="icon">account_circle</span>
+            </button>
 
-              <div
-                className={`profile-dropdown__menu${profileOpen ? ' is-open' : ''}`}
-                role="menu"
-                aria-label="Opciones de cuenta"
-              >
-                <div className="profile-dropdown__head">
-                  <strong>{user?.nombre}</strong>
-                  <span>{user?.rolLabel}</span>
-                </div>
-                <Link to="/panel" role="menuitem" onClick={() => setProfileOpen(false)}>
-                  <span className="icon">dashboard</span>
-                  Mi panel
-                </Link>
-                <Link to="/mi-perfil" role="menuitem" onClick={() => setProfileOpen(false)}>
-                  <span className="icon">manage_accounts</span>
-                  Configuración de la cuenta
-                </Link>
-                <div className="profile-dropdown__divider" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="profile-dropdown__logout"
-                  onClick={() => {
-                    setProfileOpen(false);
-                    logout();
-                    navigate('/iniciar-sesion');
-                  }}
-                >
-                  <span className="icon">logout</span>
-                  Cerrar sesión
-                </button>
-              </div>
+            <div
+              className={`profile-dropdown__menu${profileOpen ? ' is-open' : ''}`}
+              role="menu"
+              aria-label="Opciones de cuenta"
+            >
+              {!isAuthenticated ? (
+                <>
+                  <Link to="/iniciar-sesion" role="menuitem" onClick={() => setProfileOpen(false)}>
+                    <span className="icon">login</span>
+                    Iniciar sesión
+                  </Link>
+                  <Link to="/crear-cuenta" role="menuitem" onClick={() => setProfileOpen(false)}>
+                    <span className="icon">person_add</span>
+                    Registrarse
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <div className="profile-dropdown__head">
+                    <strong>{user?.nombre}</strong>
+                    <span>{user?.rolLabel}</span>
+                  </div>
+                  <Link to="/panel" role="menuitem" onClick={() => setProfileOpen(false)}>
+                    <span className="icon">dashboard</span>
+                    Mi panel
+                  </Link>
+                  <Link to="/mi-perfil" role="menuitem" onClick={() => setProfileOpen(false)}>
+                    <span className="icon">manage_accounts</span>
+                    Configuración de la cuenta
+                  </Link>
+                  <div className="profile-dropdown__divider" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="profile-dropdown__logout"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      logout();
+                      navigate('/iniciar-sesion');
+                    }}
+                  >
+                    <span className="icon">logout</span>
+                    Cerrar sesión
+                  </button>
+                </>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </div>
 

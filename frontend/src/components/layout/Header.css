@@ -55,47 +55,7 @@
   gap: .5rem;
 }
 
-.header-auth-btns {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-}
-
-.header-auth-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: .46rem .95rem;
-  border-radius: 999px;
-  border: 1px solid rgba(233, 197, 159, 0.4);
-  font-size: .82rem;
-  font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--c-sand);
-  white-space: nowrap;
-  transition: background .2s, color .2s, border-color .2s;
-}
-
-.header-auth-btn:hover {
-  background: var(--c-sand-12);
-  border-color: var(--c-sand);
-  color: #fff;
-}
-
-.header-auth-btn--primary {
-  background: var(--c-orange);
-  border-color: var(--c-orange);
-  color: #fff;
-}
-
-.header-auth-btn--primary:hover {
-  background: #f0671e;
-  border-color: #f0671e;
-  color: #fff;
-}
-
-/* Menú desplegable de perfil autenticado */
+/* Menú desplegable de perfil / cuenta */
 .profile-menu-wrap {
   position: relative;
 }
@@ -484,12 +444,6 @@
   .menu-panel {
     left: 1rem;
     right: 1rem;
-  }
-}
-
-@media (max-width: 560px) {
-  .header-auth-btns {
-    display: none;
   }
 }
 
