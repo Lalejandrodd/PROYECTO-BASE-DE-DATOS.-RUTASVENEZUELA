@@ -14,6 +14,7 @@ import Transporte from './pages/Transporte';               // Lilian
 import GestionTransporte from './pages/GestionTransporte'; // Lilian
 import Experiencias from './pages/Experiencias';           // Lilian
 import ExperienciaNueva from './pages/ExperienciaNueva';   // Lilian
+import ReportesGestion from './pages/ReportesGestion';     // Lilian
 import MiPanel from './pages/MiPanel';                     // Andrés
 import Incidencias from './pages/Incidencias';             // Andrés
 import Resenas from './pages/Resenas';                     // Andrés
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="/hitos" element={<Hitos />} />
         <Route path="/recorridos" element={<Recorridos />} />
         <Route path="/reportes" element={<Reportes />} />
+        <Route path="/reportes/gestion" element={<ReportesGestion />} />
         <Route path="/iniciar-sesion" element={<Login />} />
         <Route path="/crear-cuenta" element={<CrearCuenta />} />
         <Route path="/registro" element={<CrearCuenta />} />

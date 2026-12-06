@@ -56,14 +56,14 @@ export function CampoArea({ label, name, value, onChange, ayuda, error, required
   );
 }
 
-// opciones: ['a', 'b'] o [{ value, label }]
+// opciones: ['a', 'b'] o [{ value, label }]. Con vacio={null} no se muestra la opción vacía.
 export function CampoSelect({ label, name, value, onChange, opciones = [], vacio = 'Selecciona…', ayuda, error, required, disabled }) {
   const id = useId();
   return (
     <Campo label={label} ayuda={ayuda} error={error} required={required} htmlFor={id}>
       <select id={id} name={name} className="input-field" value={value ?? ''} required={required}
         disabled={disabled} aria-invalid={Boolean(error)} onChange={(e) => onChange(name, e.target.value)}>
-        <option value="">{vacio}</option>
+        {vacio !== null && <option value="">{vacio}</option>}
         {opciones.map((o) => {
           const op = typeof o === 'object' ? o : { value: o, label: o };
           return <option key={op.value} value={op.value}>{op.label}</option>;

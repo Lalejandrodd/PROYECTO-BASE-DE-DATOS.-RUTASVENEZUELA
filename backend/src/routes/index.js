@@ -11,6 +11,7 @@ import vias from './vias.routes.js';        // Lilian
 import paradas from './paradas.routes.js';  // Lilian
 import comercios from './comercios.routes.js';        // Lilian
 import experiencias from './experiencias.routes.js';  // Lilian
+import reportesGestion from './reportesGestion.routes.js'; // Lilian (RI-01..09, RA-01..03)
 import authRoutes from './auth.routes.js';            // Andrés
 import incidenciasRoutes from './incidencias.routes.js';   // Andrés
 import evaluacionesRoutes from './evaluaciones.routes.js'; // Andrés
@@ -33,6 +34,7 @@ router.use('/vias', vias);       // Lilian
 router.use('/paradas', paradas); // Lilian
 router.use('/comercios', comercios); // Lilian
 router.use('/experiencias', experiencias); // Lilian
+router.use('/reportes-gestion', reportesGestion); // Lilian
 router.use('/auth', authRoutes);                 // Andrés
 router.use('/incidencias', incidenciasRoutes);   // Andrés
 router.use('/evaluaciones', evaluacionesRoutes); // Andrés

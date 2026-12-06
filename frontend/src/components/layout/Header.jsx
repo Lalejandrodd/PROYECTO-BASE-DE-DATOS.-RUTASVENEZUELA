@@ -19,7 +19,7 @@ export const REPORTES_SUBMENU = [
     roles: ['comercio_aliado'],
   },
   {
-    to: '/reportes?rol=institucion',
+    to: '/reportes/gestion?grupo=RI',
     label: 'Reportes de Institución',
     icon: 'account_balance',
     roles: ['institucion', 'administrador'],
@@ -37,7 +37,7 @@ export const REPORTES_SUBMENU = [
     roles: ['guia', 'administrador'],
   },
   {
-    to: '/reportes?rol=administrador',
+    to: '/reportes/gestion?grupo=RA',
     label: 'Reportes del Administrador',
     icon: 'admin_panel_settings',
     roles: ['administrador'],

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import DataTable from '../components/common/DataTable';
 import LoadingOverlay from '../components/common/LoadingOverlay';
@@ -12,22 +12,6 @@ import bannerReportes from '../assets/bg-hacienda-la-trinidad.jpg';
 const REPORTES_VISITANTE = REPORTES_CATALOGO.filter((r) => r.rol === 'Visitante');
 
 const CATALOGO_OTROS_ROLES = {
-  institucion: {
-    titulo: 'Reportes de Institución',
-    subtitulo: 'Tableros de afluencia territorial, conservación de hitos, incidencias y accesibilidad (RI-01 a RI-09).',
-    responsable: 'Módulo Institucional (Lilian)',
-    items: [
-      { codigo: 'RI-01', titulo: 'Afluencia de visitantes por territorio' },
-      { codigo: 'RI-02', titulo: 'Estado de conservación y operatividad de hitos' },
-      { codigo: 'RI-03', titulo: 'Tablero de incidencias y tiempos de respuesta' },
-      { codigo: 'RI-04', titulo: 'Incidencias vencidas o sin verificar' },
-      { codigo: 'RI-05', titulo: 'Estado de la red vial y del transporte' },
-      { codigo: 'RI-06', titulo: 'Demanda de servicios en ruta' },
-      { codigo: 'RI-07', titulo: 'Percepción de seguridad' },
-      { codigo: 'RI-08', titulo: 'Accesibilidad e inclusión' },
-      { codigo: 'RI-09', titulo: 'Perfil del visitante' },
-    ],
-  },
   guia: {
     titulo: 'Reportes del Guía',
     subtitulo: 'Agenda de experiencias, desempeño de rutas, ingresos, incidencias y perfil de visitantes (RG-01 a RG-05).',
@@ -38,16 +22,6 @@ const CATALOGO_OTROS_ROLES = {
       { codigo: 'RG-03', titulo: 'Ingresos por credenciales validadas' },
       { codigo: 'RG-04', titulo: 'Incidencias activas en mis rutas' },
       { codigo: 'RG-05', titulo: 'Perfil de los visitantes de mis rutas' },
-    ],
-  },
-  administrador: {
-    titulo: 'Reportes del Administrador',
-    subtitulo: 'Panel general de plataforma, auditoría de calidad del catálogo y crecimiento por rol (RA-01 a RA-03).',
-    responsable: 'Módulo Administrativo (Lilian)',
-    items: [
-      { codigo: 'RA-01', titulo: 'Panel general de la plataforma' },
-      { codigo: 'RA-02', titulo: 'Auditoría de calidad del catálogo' },
-      { codigo: 'RA-03', titulo: 'Crecimiento y actividad por rol' },
     ],
   },
 };
@@ -258,6 +232,11 @@ export default function Reportes() {
     if (codigoActivo === 'RV-09' && recSel) url += `?id_visitante=${recSel.id_visitante}&id_estado=${recSel.id_estado}&id_municipio=${recSel.id_municipio}&id_ruta=${recSel.id_ruta}&fecha_hora_inicio=${encodeURIComponent(recSel.fecha_hora_inicio)}`;
     window.open(url, '_blank', 'noopener');
   };
+
+  // Los reportes de la institución y del administrador están en su propia página.
+  if (rolUrl === 'institucion' || rolUrl === 'administrador') {
+    return <Navigate to={`/reportes/gestion?grupo=${rolUrl === 'administrador' ? 'RA' : 'RI'}`} replace />;
+  }
 
   return (
     <Layout flush>

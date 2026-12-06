@@ -1,0 +1,17 @@
+{
+  "name": "reporte-gestion",
+  "engine": "handlebars",
+  "recipe": "chrome-pdf",
+  "chrome": {
+    "landscape": true,
+    "format": "Letter",
+    "marginTop": "12mm",
+    "marginRight": "12mm",
+    "marginBottom": "14mm",
+    "marginLeft": "12mm",
+    "printBackground": true
+  },
+  "shortid": "rv-reporte-gestion",
+  "_id": "rv-tpl-reporte-gestion",
+  "$entitySet": "templates"
+}
