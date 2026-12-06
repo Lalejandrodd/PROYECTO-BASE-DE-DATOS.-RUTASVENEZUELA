@@ -1,38 +1,17 @@
 // backend/src/controllers/paradas.controller.js | Autor: Lilian | Equipo 9 - RutasVenezuela
 // PARADA_TRASBORDO (R18) con instalaciones (R19), vías (R20), hitos cercanos (R21) y trasbordos (R22).
-// RF-35 a RF-40 y RF-44. Regla de negocio principal: RT2.
+// RF-35 a RF-40 y RF-44. RT2 y "toda parada en al menos una vía" los cuidan triggers de la base.
 import { query, withTransaction } from '../config/db.js';
 import {
-  ok, created, noContent, badRequest, notFoundError, conflict, idCompuesto,
+  ok, created, noContent, badRequest, notFoundError, idCompuesto,
 } from '../utils/http.js';
 import {
   MODALIDADES, ESTADOS_PARADA, INSTALACIONES, texto, unoDe, numero, hora,
 } from '../utils/dominios.js';
 
-// apta_trasbordo = RT2: ninguna de sus vías está en "cierre total".
-const SELECT_PARADA = `
-  SELECT p.codigo_oficial, p.nombre_parada, p.modalidad_transporte, p.tarifa_basica, p.capac_maxima,
-         p.frecuencia_paso_min, p.accesibilidad_parada, p.latitud_parada, p.longitud_parada,
-         p.elevacion_parada,
-         to_char(p.hora_apertura_parada, 'HH24:MI') AS hora_apertura_parada,
-         to_char(p.hora_cierre_parada, 'HH24:MI')   AS hora_cierre_parada,
-         p.estado_parada, p.tiene_estacionamiento,
-         p.id_estado, p.id_municipio, p.id_parroquia,
-         pq.nombre_parroquia, m.nombre_municipio, e.nombre_estado,
-         COALESCE((SELECT json_agg(i.instalaciones ORDER BY i.instalaciones)
-                     FROM parada_instalaciones i WHERE i.codigo_oficial = p.codigo_oficial), '[]') AS instalaciones,
-         COALESCE((SELECT json_agg(json_build_object('id_via', v.id_via, 'nombre_via', v.nombre_via,
-                                                     'estado_transitabilidad', v.estado_transitabilidad)
-                                   ORDER BY v.nombre_via)
-                     FROM se_ubica_en s JOIN via v ON v.id_via = s.id_via
-                    WHERE s.codigo_oficial = p.codigo_oficial), '[]') AS vias,
-         NOT EXISTS (SELECT 1 FROM se_ubica_en s JOIN via v ON v.id_via = s.id_via
-                      WHERE s.codigo_oficial = p.codigo_oficial
-                        AND v.estado_transitabilidad = 'cierre total') AS apta_trasbordo
-    FROM parada_trasbordo p
-    JOIN parroquia pq ON (pq.id_estado, pq.id_municipio, pq.id_parroquia) = (p.id_estado, p.id_municipio, p.id_parroquia)
-    JOIN municipio m  ON (m.id_estado, m.id_municipio) = (p.id_estado, p.id_municipio)
-    JOIN estado e     ON e.id_estado = p.id_estado`;
+// La vista v_paradas_publico (14_triggers_views_lilian.sql) arma cada parada con su territorio,
+// instalaciones, vías y apta_trasbordo (RT2: ninguna de sus vías está en "cierre total").
+const SELECT_PARADA = 'SELECT * FROM v_paradas_publico p';
 
 const leerCodigo = (codigo) => String(codigo ?? '').trim().toUpperCase();
 
@@ -50,7 +29,7 @@ function validarParada(b, { esNueva }) {
   hora(errores, b.hora_apertura_parada, 'hora_apertura_parada');
   hora(errores, b.hora_cierre_parada, 'hora_cierre_parada');
   if (b.hora_apertura_parada && b.hora_cierre_parada && b.hora_apertura_parada >= b.hora_cierre_parada) {
-    errores.push('La hora de apertura debe ser anterior a la de cierre (RD12).');
+    errores.push('La hora de apertura debe ser anterior a la de cierre.');
   }
   unoDe(errores, b.estado_parada, 'estado_parada', ESTADOS_PARADA);                             // RD6
   numero(errores, b.frecuencia_paso_min, 'frecuencia_paso_min', { minExclusivo: 0, entero: true }); // RD6
@@ -59,31 +38,8 @@ function validarParada(b, { esNueva }) {
   if (!Array.isArray(b.instalaciones)) errores.push('instalaciones debe ser una lista (puede estar vacía).');
   else b.instalaciones.forEach((i) => unoDe(errores, i, `La instalación "${i}"`, INSTALACIONES));
   // Toda parada se ubica en al menos una vía (SE_UBICA_EN es (1,n) del lado de la parada en el ERE V1.1)
-  if (!Array.isArray(b.vias) || b.vias.length === 0) errores.push('vias debe tener al menos un id_via.');
+  if (!Array.isArray(b.vias) || b.vias.length === 0) errores.push('Elige al menos una vía para la parada.');
   return errores;
-}
-
-// RT2 al agregar trasbordos: la parada no puede estar en una vía con cierre total.
-async function verificarParadaAptaRT2(db, codigo) {
-  const { rows } = await db.query(`
-    SELECT v.nombre_via FROM se_ubica_en s JOIN via v ON v.id_via = s.id_via
-     WHERE s.codigo_oficial = $1 AND v.estado_transitabilidad = 'cierre total'`, [codigo]);
-  if (rows.length > 0) {
-    throw conflict(`La parada no puede ser de transbordo porque su vía "${rows[0].nombre_via}" tiene cierre total (RT2).`);
-  }
-}
-
-// RT2 al cambiar las vías de una parada que ya es transbordo de alguna ruta.
-async function verificarViasRT2(db, codigo, idsVias) {
-  const { rows: [{ es_trasbordo }] } = await db.query(
-    'SELECT EXISTS (SELECT 1 FROM transborda_en WHERE codigo_oficial = $1) AS es_trasbordo', [codigo]);
-  if (!es_trasbordo) return;
-  const { rows } = await db.query(
-    `SELECT nombre_via FROM via WHERE id_via = ANY($1::int[]) AND estado_transitabilidad = 'cierre total'`,
-    [idsVias]);
-  if (rows.length > 0) {
-    throw conflict(`La parada es transbordo de una ruta y no puede ubicarse en "${rows[0].nombre_via}", que tiene cierre total (RT2).`);
-  }
 }
 
 async function guardarHijos(client, codigo, b) {
@@ -92,7 +48,6 @@ async function guardarHijos(client, codigo, b) {
     await client.query('INSERT INTO parada_instalaciones (codigo_oficial, instalaciones) VALUES ($1, $2)', [codigo, inst]);
   }
   const vias = [...new Set(b.vias.map(Number))];
-  await verificarViasRT2(client, codigo, vias);
   await client.query('DELETE FROM se_ubica_en WHERE codigo_oficial = $1', [codigo]);
   for (const idVia of vias) {
     await client.query('INSERT INTO se_ubica_en (codigo_oficial, id_via) VALUES ($1, $2)', [codigo, idVia]);
@@ -247,14 +202,13 @@ export async function actualizarParada(req, res) {
 }
 
 // PATCH /api/paradas/:codigo/estado  { estado_parada }   (RF-37: administrador o institución)
+// Lo hace el procedimiento almacenado sp_lilian_cambiar_estado_parada.
 export async function cambiarEstadoParada(req, res) {
   const codigo = leerCodigo(req.params.codigo);
   const errores = [];
   unoDe(errores, req.body.estado_parada, 'estado_parada', ESTADOS_PARADA);
   if (errores.length) throw badRequest('Estado de parada inválido.', errores);
-  const { rowCount } = await query(
-    'UPDATE parada_trasbordo SET estado_parada = $2 WHERE codigo_oficial = $1', [codigo, req.body.estado_parada]);
-  if (rowCount === 0) throw notFoundError('Parada no encontrada.');
+  await query('CALL sp_lilian_cambiar_estado_parada($1, $2)', [codigo, req.body.estado_parada]);
   ok(res, await buscarParada(codigo));
 }
 
@@ -304,7 +258,7 @@ export async function agregarTrasbordo(req, res) {
   if (errores.length) throw badRequest('Revisa los datos del trasbordo.', errores);
 
   await withTransaction(async (client) => {
-    await verificarParadaAptaRT2(client, codigo);
+    // Si la parada está en una vía con cierre total, el trigger de RT2 lo impide (409).
     // Si el orden ya está ocupado en esa ruta, PostgreSQL responde 23505 (RR4) y errorHandler da 409.
     await client.query(`
       INSERT INTO transborda_en (codigo_oficial, id_estado, id_municipio, id_ruta, orden_trasbordo)

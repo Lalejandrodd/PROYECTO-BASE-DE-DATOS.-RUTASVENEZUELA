@@ -322,6 +322,27 @@ END
 $$;
 
 
+-- 3.9. Compatibilidad con vistas y rutinas de Lilian (14_triggers_views_lilian.sql) si están presentes
+-- Autor del bloque: Lilian Morales (Equipo 9). Mismo patrón que 3.8.
+DO $$
+BEGIN
+    IF to_regclass('public.v_comercios_publico') IS NOT NULL THEN
+        EXECUTE 'GRANT SELECT ON TABLE v_comercios_publico, v_vias_publico, v_paradas_publico, v_experiencias_publico TO rol_invitado, rol_visitante, rol_guia, rol_comercio, rol_institucion, rol_administrador';
+    END IF;
+    IF to_regprocedure('public.fn_lilian_parada_apta_trasbordo(character varying)') IS NOT NULL THEN
+        EXECUTE 'GRANT EXECUTE ON FUNCTION fn_lilian_parada_apta_trasbordo(VARCHAR), fn_lilian_estado_experiencia(DATE, DATE), fn_lilian_hitos_fuera_de_ruta(INTEGER) TO rol_invitado, rol_visitante, rol_guia, rol_comercio, rol_institucion, rol_administrador';
+    END IF;
+    IF to_regprocedure('public.sp_lilian_cambiar_transitabilidad(integer,character varying)') IS NOT NULL THEN
+        EXECUTE 'GRANT EXECUTE ON PROCEDURE sp_lilian_cambiar_transitabilidad(INTEGER, VARCHAR), sp_lilian_cambiar_estado_parada(VARCHAR, VARCHAR) TO rol_institucion, rol_administrador';
+    END IF;
+    IF to_regprocedure('public.fn_lilian_crear_experiencia(character varying,date,character varying,numeric,integer,numeric,date,character varying,character varying,integer,integer,integer,integer,jsonb)') IS NOT NULL THEN
+        EXECUTE 'GRANT EXECUTE ON FUNCTION fn_lilian_crear_experiencia(VARCHAR, DATE, VARCHAR, NUMERIC, INTEGER, NUMERIC, DATE, VARCHAR, VARCHAR, INTEGER, INTEGER, INTEGER, INTEGER, JSONB) TO rol_guia, rol_comercio, rol_administrador';
+        EXECUTE 'GRANT EXECUTE ON PROCEDURE sp_lilian_reemplazar_hitos_experiencia(INTEGER, JSONB) TO rol_guia, rol_comercio, rol_administrador';
+    END IF;
+END
+$$;
+
+
 -- ============================================================================
 -- SECCIÓN 4: CUENTAS DE USUARIO (LOGIN) SIN PRIVILEGIOS DBA Y BLINDAJE DE seguridad
 -- ============================================================================

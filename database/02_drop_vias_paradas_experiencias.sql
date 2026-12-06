@@ -3,6 +3,13 @@
 SET client_encoding TO 'UTF8';
  
 BEGIN;
+
+-- Vistas de 14_triggers_views_lilian.sql (borrado en cascade)
+DROP VIEW IF EXISTS v_experiencias_publico CASCADE;
+DROP VIEW IF EXISTS v_paradas_publico      CASCADE;
+DROP VIEW IF EXISTS v_vias_publico         CASCADE;
+DROP VIEW IF EXISTS v_comercios_publico    CASCADE;
+
 DROP TABLE IF EXISTS engloba                  CASCADE;  -- R25
 DROP TABLE IF EXISTS experiencia_promocional  CASCADE;  -- R24
 DROP TABLE IF EXISTS comercio_aliado          CASCADE;  -- R23
