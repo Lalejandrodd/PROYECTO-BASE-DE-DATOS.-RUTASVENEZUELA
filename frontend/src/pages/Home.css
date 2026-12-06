@@ -218,10 +218,30 @@
   justify-content: space-between;
   padding: 1.6rem;
   border-radius: 20px;
+  overflow: hidden;
   background: #ffffff;
   border: 1px solid rgba(233, 197, 159, 0.45);
   box-shadow: 0 4px 16px rgba(14, 20, 16, 0.06);
   transition: transform .25s var(--ease), box-shadow .25s var(--ease);
+}
+
+.route-card__media {
+  margin: -1.6rem -1.6rem 1.2rem;
+  height: 175px;
+  overflow: hidden;
+  background: var(--c-sand-soft);
+}
+
+.route-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform .45s var(--ease);
+}
+
+.route-card:hover .route-card__media img {
+  transform: scale(1.04);
 }
 
 .route-card:hover {

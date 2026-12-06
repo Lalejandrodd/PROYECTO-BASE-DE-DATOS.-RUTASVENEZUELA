@@ -47,6 +47,7 @@ export default function Home() {
           dificultad: dif,
           hitos: hitosArr.length,
           calificacion: r.calificacion ?? '—',
+          imagen: r.imagen || bgTrinidad,
           descripcion: r.objetivo || resumenHitos,
           to: `/rutas?ruta=${r.id_estado}-${r.id_municipio}-${r.id_ruta}`,
         };
@@ -143,6 +144,9 @@ export default function Home() {
                 onClick={() => navigate(ruta.to ?? `/rutas?q=${encodeURIComponent(ruta.nombre)}`)}
                 style={{ cursor: 'pointer' }}
               >
+                <div className="route-card__media">
+                  <img src={ruta.imagen} alt={ruta.nombre} loading="lazy" />
+                </div>
                 <div className="route-card__header">
                   <span className="route-card__tag">{ruta.dificultad}</span>
                   <span className="route-card__rating">
