@@ -9,6 +9,7 @@ export const getRutas = asyncHandler(async (req, res) => {
   const params = [];
   if (id_estado)        { params.push(Number(id_estado));    conds.push(`r.id_estado = $${params.length}`); }
   if (id_municipio)     { params.push(Number(id_municipio)); conds.push(`r.id_municipio = $${params.length}`); }
+  // Uso del índice secundario idx_ruta_dificultad para agilizar el filtrado por nivel de dificultad de la ruta
   if (nivel_dificultad) { params.push(nivel_dificultad);     conds.push(`r.nivel_dificultad = $${params.length}`); }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
 

@@ -64,6 +64,7 @@ export const rv01 = asyncHandler(async (req, res) => {
 
   if (rows.length === 0) throw notFoundError('Hito no encontrado.');
 
+  // Uso del índice secundario idx_incluye_hito (clave invertida) para agilizar la búsqueda de rutas que incluyen este hito
   const { rows: rutas } = await query(`
     SELECT r.nombre_ruta,
            CASE WHEN rf.id_ruta IS NOT NULL THEN 'Fija' ELSE 'Dinámica' END AS tipo,
@@ -114,6 +115,7 @@ export const rv02 = asyncHandler(async (req, res) => {
   if (id_estado)        { params.push(Number(id_estado));    conds.push(`r.id_estado = $${params.length}`); }
   if (id_municipio)     { params.push(Number(id_municipio)); conds.push(`r.id_municipio = $${params.length}`); }
   if (categoria)        { params.push(categoria);            conds.push(`hc.categoria_hito = $${params.length}`); }
+  // Uso del índice secundario idx_ruta_dificultad para agilizar el filtrado de rutas por nivel de dificultad en RV-02
   if (nivel_dificultad) { params.push(nivel_dificultad);     conds.push(`r.nivel_dificultad = $${params.length}`); }
   if (duracion_max)     { params.push(Number(duracion_max)); conds.push(`r.duracion_estimada <= $${params.length}`); }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
@@ -139,6 +141,7 @@ export const rv02 = asyncHandler(async (req, res) => {
       LEFT JOIN hito_categoria hc ON h.id_estado=hc.id_estado AND h.id_municipio=hc.id_municipio
                                  AND h.id_parroquia=hc.id_parroquia AND h.id_hito=hc.id_hito
       LEFT JOIN evaluacion ev ON ev.id_estado_ruta=r.id_estado AND ev.id_municipio_ruta=r.id_municipio AND ev.id_ruta=r.id_ruta
+      -- Uso del índice secundario idx_completa_ruta (clave invertida) para agilizar el conteo de recorridos por ruta
       LEFT JOIN completa c    ON c.id_estado=r.id_estado AND c.id_municipio=r.id_municipio AND c.id_ruta=r.id_ruta
      ${where}
      GROUP BY r.id_estado, r.id_municipio, r.id_ruta, e.nombre_estado, m.nombre_municipio, rf.id_ruta, rf.guia_curador

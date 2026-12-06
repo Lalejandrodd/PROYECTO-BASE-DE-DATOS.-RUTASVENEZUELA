@@ -7,9 +7,33 @@ import { useApi } from '../hooks/useApi';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useImageLoading } from '../hooks/useImageLoading';
-import { CATEGORIAS_HITO } from '../data/mockData';
 import '../styles/views.css';
 import bannerHitos from '../assets/bg-teatro.jpg';
+
+const ICONO_CATEGORIA = {
+  'arquitectura colonial': 'account_balance',
+  'arquitectura contemporánea': 'apartment',
+  'bulevar costero': 'beach_access',
+  'casco histórico': 'location_city',
+  'edificio institucional': 'domain',
+  'edificio religioso': 'church',
+  fortificación: 'fort',
+  'hacienda histórica': 'villa',
+  iglesia: 'church',
+  mirador: 'visibility',
+  'monumento histórico': 'account_balance',
+  'monumento religioso': 'church',
+  museo: 'museum',
+  'obra de arte urbano': 'palette',
+  'parque cultural': 'park',
+  'parque recreacional': 'park',
+  'patrimonio colonial': 'museum',
+  'patrimonio industrial': 'factory',
+  'patrimonio natural': 'landscape',
+  plaza: 'park',
+  'sitio natural': 'landscape',
+  'turismo gastronómico': 'restaurant',
+};
 
 const BADGE_ESTADO = {
   disponible: 'badge--ok',
@@ -211,6 +235,28 @@ export default function Hitos() {
   const { data: rutasData } = useApi('/rutas');
 
   const hitos = hitosData ?? [];
+
+  const categoriasReales = useMemo(() => {
+    const unicas = new Set();
+    for (const h of hitos) {
+      for (const c of h.categorias || []) {
+        if (c) unicas.add(c);
+      }
+    }
+    return [...unicas].sort((a, b) => a.localeCompare(b, 'es'));
+  }, [hitos]);
+
+  const categoriasMenu = useMemo(
+    () => [
+      { id: 'todas', label: 'Todos', icon: 'apps' },
+      ...categoriasReales.map((cat) => ({
+        id: cat,
+        label: cat.charAt(0).toUpperCase() + cat.slice(1),
+        icon: ICONO_CATEGORIA[cat] ?? 'place',
+      })),
+    ],
+    [categoriasReales]
+  );
   const estadosAll = estadosData ?? [];
   const municipiosAll = municipiosData ?? [];
   const parroquiasAll = parroquiasData ?? [];
@@ -230,6 +276,26 @@ export default function Hitos() {
   const [hitoActivo, setHitoActivo] = useState(null);
   const [pagina, setPagina] = useState(1);
   const ITEMS_POR_PAGINA = 12;
+  const catStripRef = useRef(null);
+
+  const moverCategorias = (dir) => {
+    const el = catStripRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (maxScroll <= 0) return;
+    const paso = el.clientWidth + 12;
+    if (dir > 0) {
+      if (el.scrollLeft >= maxScroll - 4) {
+        el.scrollTo({ left: 0, behavior: 'smooth' });
+      } else {
+        el.scrollBy({ left: paso, behavior: 'smooth' });
+      }
+    } else if (el.scrollLeft <= 4) {
+      el.scrollTo({ left: maxScroll, behavior: 'smooth' });
+    } else {
+      el.scrollBy({ left: -paso, behavior: 'smooth' });
+    }
+  };
 
   const [crearAbierto, setCrearAbierto] = useState(false);
   const [guardandoHito, setGuardandoHito] = useState(false);
@@ -410,23 +476,43 @@ export default function Hitos() {
       </section>
 
       <div className="wrap">
-        {/* Barra horizontal de categorías (RF-20 / Mockup W10) */}
-        <div className="cat-strip" role="tablist" aria-label="Categorías de hitos">
-          {CATEGORIAS_HITO.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              role="tab"
-              aria-selected={categoriaActiva === cat.id}
-              className={`cat-tile${categoriaActiva === cat.id ? ' is-active' : ''}`}
-              onClick={() => setCategoriaActiva(cat.id)}
-            >
-              <span className="icon" aria-hidden="true">
-                {cat.icon.toLowerCase()}
-              </span>
-              <span>{cat.label}</span>
-            </button>
-          ))}
+        {/* Barra horizontal de categorías reales desde PostgreSQL (RF-20 / Mockup W10) */}
+        <div className="cat-carousel">
+          <button
+            type="button"
+            className="cat-nav-btn"
+            aria-label="Categorías anteriores"
+            onClick={() => moverCategorias(-1)}
+          >
+            <span className="icon">chevron_left</span>
+          </button>
+
+          <div className="cat-strip" ref={catStripRef} role="tablist" aria-label="Categorías de hitos">
+            {categoriasMenu.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={categoriaActiva === cat.id}
+                className={`cat-tile${categoriaActiva === cat.id ? ' is-active' : ''}`}
+                onClick={() => setCategoriaActiva(cat.id)}
+              >
+                <span className="icon" aria-hidden="true">
+                  {cat.icon.toLowerCase()}
+                </span>
+                <span>{cat.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="cat-nav-btn"
+            aria-label="Siguientes categorías"
+            onClick={() => moverCategorias(1)}
+          >
+            <span className="icon">chevron_right</span>
+          </button>
         </div>
 
         {/* Barra de herramientas y filtros en cascada */}
@@ -691,14 +777,14 @@ export default function Hitos() {
                   Categorías (mínimo 1 — RH1) *
                 </small>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
-                  {CATEGORIAS_HITO.filter((c) => c.id !== 'todas').map((c) => (
-                    <label key={c.id} className="filter-check">
+                  {categoriasReales.map((cat) => (
+                    <label key={cat} className="filter-check">
                       <input
                         type="checkbox"
-                        checked={nuevoHito.categorias.includes(c.id)}
-                        onChange={() => toggleCategoriaNuevo(c.id)}
+                        checked={nuevoHito.categorias.includes(cat)}
+                        onChange={() => toggleCategoriaNuevo(cat)}
                       />
-                      {c.id.charAt(0).toUpperCase() + c.id.slice(1)}
+                      {cat.charAt(0).toUpperCase() + cat.slice(1)}
                     </label>
                   ))}
                 </div>

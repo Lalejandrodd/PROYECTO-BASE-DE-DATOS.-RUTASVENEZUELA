@@ -5,11 +5,20 @@ import DataTable from '../components/common/DataTable';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import { useApi } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
-import { REPORTES_CATALOGO } from '../data/mockData';
 import '../styles/views.css';
 import bannerReportes from '../assets/bg-hacienda-la-trinidad.jpg';
 
-const REPORTES_VISITANTE = REPORTES_CATALOGO.filter((r) => r.rol === 'Visitante');
+const REPORTES_VISITANTE = [
+  { codigo: 'RV-01', rol: 'Visitante', titulo: 'Ficha integral del hito y cobertura en rutas' },
+  { codigo: 'RV-02', rol: 'Visitante', titulo: 'Rutas por categoría y territorio' },
+  { codigo: 'RV-03', rol: 'Visitante', titulo: 'Servicios en ruta y tiempo estimado de llegada (ETA)' },
+  { codigo: 'RV-04', rol: 'Visitante', titulo: 'Valoraciones y seguridad de una ruta' },
+  { codigo: 'RV-05', rol: 'Visitante', titulo: 'Recursos de realidad aumentada cercanos' },
+  { codigo: 'RV-06', rol: 'Visitante', titulo: 'Paradas de trasbordo y operatividad de vías' },
+  { codigo: 'RV-07', rol: 'Visitante', titulo: 'Experiencias promocionales vigentes por recorrido' },
+  { codigo: 'RV-08', rol: 'Visitante', titulo: 'Recomendación inteligente de recorridos' },
+  { codigo: 'RV-09', rol: 'Visitante', titulo: 'El pasaporte turístico' },
+];
 
 const CATALOGO_OTROS_ROLES = {
   guia: {

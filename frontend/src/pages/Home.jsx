@@ -14,48 +14,15 @@ const HERO_SLIDES = [
   { src: bgMapa, alt: 'Mapa patrimonial de Venezuela' },
 ];
 
-const RUTAS_DESTACADAS_FALLBACK = [
-  {
-    id: 1,
-    nombre: 'Ruta del Cacao',
-    ubicacion: 'Santiago Mariño, Aragua',
-    duracion: '240 min',
-    dificultad: 'Media',
-    hitos: 3,
-    calificacion: 4.8,
-    descripcion: 'Recorrido patrimonial por las haciendas cacaoteras históricas y sus tradiciones artesanales.',
-  },
-  {
-    id: 2,
-    nombre: 'Coro Colonial',
-    ubicacion: 'Miranda, Falcón',
-    duracion: '120 min',
-    dificultad: 'Baja',
-    hitos: 6,
-    calificacion: 4.8,
-    descripcion: 'Paseo por las calles empedradas, iglesias coloniales y arquitectura de barro patrimonio de la humanidad.',
-  },
-  {
-    id: 3,
-    nombre: 'Caracas de Bolívar',
-    ubicacion: 'Libertador, Distrito Capital',
-    duracion: '150 min',
-    dificultad: 'Baja',
-    hitos: 5,
-    calificacion: 4.7,
-    descripcion: 'Itinerario por el casco histórico de la capital reviviendo los hitos de la gesta independentista.',
-  },
-];
-
 export default function Home() {
   const [q, setQ] = useState('');
   const [slide, setSlide] = useState(0);
   const navigate = useNavigate();
-  const { data: rutasApi } = useApi('/rutas');
+  const { data: rutasApi, cargando: cargandoRutas } = useApi('/rutas');
 
   const rutasDestacadas = useMemo(() => {
     if (!Array.isArray(rutasApi) || rutasApi.length === 0) {
-      return RUTAS_DESTACADAS_FALLBACK;
+      return [];
     }
     return [...rutasApi]
       .sort(
@@ -166,36 +133,40 @@ export default function Home() {
         </div>
 
         <div className="featured__grid">
-          {rutasDestacadas.map((ruta) => (
-            <article
-              key={ruta.id}
-              className="route-card"
-              onClick={() => navigate(ruta.to ?? `/rutas?q=${encodeURIComponent(ruta.nombre)}`)}
-              style={{ cursor: 'pointer' }}
-            >
-              <div className="route-card__header">
-                <span className="route-card__tag">{ruta.dificultad}</span>
-                <span className="route-card__rating">
-                  <span className="icon">star</span> {ruta.calificacion}
-                </span>
-              </div>
-              <div className="route-card__body">
-                <h3 className="route-card__title">{ruta.nombre}</h3>
-                <p className="route-card__location">
-                  <span className="icon">location_on</span> {ruta.ubicacion}
-                </p>
-                <p className="route-card__desc">{ruta.descripcion}</p>
-              </div>
-              <div className="route-card__footer">
-                <span className="route-card__meta">
-                  <span className="icon">schedule</span> {ruta.duracion}
-                </span>
-                <span className="route-card__meta">
-                  <span className="icon">place</span> {ruta.hitos} hitos
-                </span>
-              </div>
-            </article>
-          ))}
+          {cargandoRutas && rutasDestacadas.length === 0 ? (
+            <p className="featured__sub">Cargando rutas destacadas desde la base de datos...</p>
+          ) : (
+            rutasDestacadas.map((ruta) => (
+              <article
+                key={ruta.id}
+                className="route-card"
+                onClick={() => navigate(ruta.to ?? `/rutas?q=${encodeURIComponent(ruta.nombre)}`)}
+                style={{ cursor: 'pointer' }}
+              >
+                <div className="route-card__header">
+                  <span className="route-card__tag">{ruta.dificultad}</span>
+                  <span className="route-card__rating">
+                    <span className="icon">star</span> {ruta.calificacion}
+                  </span>
+                </div>
+                <div className="route-card__body">
+                  <h3 className="route-card__title">{ruta.nombre}</h3>
+                  <p className="route-card__location">
+                    <span className="icon">location_on</span> {ruta.ubicacion}
+                  </p>
+                  <p className="route-card__desc">{ruta.descripcion}</p>
+                </div>
+                <div className="route-card__footer">
+                  <span className="route-card__meta">
+                    <span className="icon">schedule</span> {ruta.duracion}
+                  </span>
+                  <span className="route-card__meta">
+                    <span className="icon">place</span> {ruta.hitos} hitos
+                  </span>
+                </div>
+              </article>
+            ))
+          )}
         </div>
       </section>
     </Layout>

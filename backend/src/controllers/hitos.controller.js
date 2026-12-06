@@ -10,6 +10,7 @@ export const getHitos = asyncHandler(async (req, res) => {
   if (id_estado)        { params.push(Number(id_estado));    conds.push(`h.id_estado = $${params.length}`); }
   if (id_municipio)     { params.push(Number(id_municipio)); conds.push(`h.id_municipio = $${params.length}`); }
   if (id_parroquia)     { params.push(Number(id_parroquia)); conds.push(`h.id_parroquia = $${params.length}`); }
+  // Uso del índice secundario idx_hito_estado_operativo para agilizar el filtrado por estado operativo del hito
   if (estado_operativo) { params.push(estado_operativo);     conds.push(`h.estado_operativo_hito = $${params.length}`); }
   if (categoria)        { params.push(categoria);            conds.push(`hc.categoria_hito = $${params.length}`); }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
