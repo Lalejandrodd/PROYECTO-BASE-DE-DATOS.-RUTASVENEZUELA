@@ -56,7 +56,7 @@ function PestanaParadas() {
             { key: 'horario', label: 'Horario', value: (r) => `${r.hora_apertura_parada} – ${r.hora_cierre_parada}` },
             { key: 'tarifa_basica', label: 'Tarifa', align: 'right', value: (r) => r.tarifa_basica.toFixed(2) },
             { key: 'estado_parada', label: 'Estado', render: (r) => <span className={`badge ${BADGE_PARADA[r.estado_parada]}`}>{r.estado_parada}</span> },
-            { key: 'apta_trasbordo', label: 'Apta trasbordo (RT2)', value: (r) => (r.apta_trasbordo ? 'sí' : 'no'),
+            { key: 'apta_trasbordo', label: 'Disponible para trasbordo', value: (r) => (r.apta_trasbordo ? 'sí' : 'no'),
               render: (r) => <span className={`badge ${r.apta_trasbordo ? 'badge--ok' : 'badge--danger'}`}>{r.apta_trasbordo ? 'Sí' : 'No: vía cerrada'}</span> },
           ]}
         />
@@ -149,7 +149,7 @@ function PestanaPorRuta() {
               </li>
             ))}
           </ol>
-          <small>Por la regla RT2 no se muestran las paradas cuya vía tiene cierre total.</small>
+          <small>No se muestran las paradas cuya vía tiene cierre total.</small>
         </Estado>
       )}
     </>

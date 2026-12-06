@@ -8,6 +8,7 @@ import { CampoTexto, CampoArea, CampoSelect, CampoCasillas, ErroresFormulario } 
 import { useApi } from '../hooks/useApi';
 import { qs } from '../api/client';
 import { experienciasApi } from '../api/transporte';
+import { useAuth } from '../context/AuthContext';
 import '../styles/views.css';
 
 const VACIA = {
@@ -18,7 +19,10 @@ const VACIA = {
 
 export default function ExperienciaNueva() {
   const navegar = useNavigate();
-  const [f, setF] = useState(VACIA);
+  const { user } = useAuth();
+  // Un comercio aliado solo publica experiencias de su propio comercio: se elige solo.
+  const esComercio = user?.rol === 'comercio_aliado';
+  const [f, setF] = useState(() => ({ ...VACIA, rif_comercio_aliado: esComercio ? user.rif_comercio_aliado : '' }));
   const [error, setError] = useState(null);
   const cambiar = (name, valor) => setF((x) => ({
     ...x, [name]: valor,
@@ -73,23 +77,23 @@ export default function ExperienciaNueva() {
             <div className="form-grid">
               <CampoTexto type="date" label="Fecha de activación" name="fecha_activacion" value={f.fecha_activacion} onChange={cambiar} required />
               <CampoTexto type="date" label="Fecha de vencimiento" name="fecha_vencimiento" value={f.fecha_vencimiento} onChange={cambiar} required
-                ayuda="Posterior a la activación (RX1)" />
+                ayuda="Debe ser posterior a la fecha de activación" />
               <CampoTexto type="number" label="Precio" name="precio" value={f.precio} onChange={cambiar} required min={0} step="0.01" />
               <CampoTexto type="number" label="Cupo máximo" name="cupo_maximo" value={f.cupo_maximo} onChange={cambiar} required min={1} />
               <CampoTexto type="number" label="Descuento (%)" name="porcentaje_descuento" value={f.porcentaje_descuento} onChange={cambiar} min={0} max={100} />
               <CampoTexto label="Código promocional" name="codigo_promocional" value={f.codigo_promocional} onChange={cambiar}
-                maxLength={30} ayuda="Opcional; si se usa, no puede repetirse (RX2)" />
+                maxLength={30} ayuda="Opcional; si se usa, no puede repetirse" />
               <CampoSelect label="Comercio que la promueve" name="rif_comercio_aliado" value={f.rif_comercio_aliado}
-                onChange={cambiar} opciones={comercios} required />
+                onChange={cambiar} opciones={comercios} required disabled={esComercio} />
               <CampoSelect label="Ruta" name="ruta" value={f.ruta} onChange={cambiar} opciones={rutas} required />
               <CampoSelect label="Guía que la dirige" name="id_guia" value={f.id_guia} onChange={cambiar} opciones={guias}
                 required disabled={!f.ruta} vacio={f.ruta ? 'Selecciona…' : 'Primero elige la ruta'}
-                ayuda="Solo guías que encabezan la ruta (RX4)" />
+                ayuda="Solo guías que encabezan la ruta" />
             </div>
             {f.ruta && (
               <CampoCasillas label="Hitos que incluye" name="hitos" value={f.hitos} onChange={cambiar} required
                 opciones={hitosRuta.map((h) => ({ value: claveHito(h), label: `${h.orden_recorrido}. ${h.nombre_hito}` }))}
-                ayuda="Solo hitos de la ruta elegida (RX3)" />
+                ayuda="Solo hitos de la ruta elegida" />
             )}
             <button type="submit" className="btn btn--forest">Guardar experiencia</button>
           </form>
