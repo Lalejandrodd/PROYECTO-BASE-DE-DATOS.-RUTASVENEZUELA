@@ -296,7 +296,7 @@ export default function CrearCuenta() {
 
     if (user?.rol !== 'administrador' || !token) {
       setErrorMsg(
-        'RF-04: El alta de instituciones públicas requiere sesión activa de Administrador (ADMIN-RV-01). Inicia sesión como administrador e inténtalo nuevamente.'
+        'RF-04: El alta de instituciones públicas requiere sesión activa de Administrador. Inicia sesión como administrador e inténtalo nuevamente.'
       );
       return;
     }
@@ -498,7 +498,7 @@ export default function CrearCuenta() {
                             nro_doc_visitante: e.target.value,
                           })
                         }
-                        placeholder="18456789"
+                        placeholder="Ej. 00000000"
                         required
                       />
                     </div>
@@ -518,7 +518,7 @@ export default function CrearCuenta() {
                             nombres_visitante: e.target.value,
                           })
                         }
-                        placeholder="María Fernanda"
+                        placeholder="Ej. Ana"
                         required
                       />
                     </div>
@@ -536,7 +536,7 @@ export default function CrearCuenta() {
                             apellidos_visitante: e.target.value,
                           })
                         }
-                        placeholder="Rodríguez Pérez"
+                        placeholder="Ej. Pérez"
                         required
                       />
                     </div>
@@ -712,7 +712,7 @@ export default function CrearCuenta() {
                         onChange={(e) =>
                           setGuiaForm({ ...guiaForm, nro_rtn: e.target.value })
                         }
-                        placeholder="RTN-0012345"
+                        placeholder="Ej. RTN-0000000"
                         required
                       />
                     </div>
@@ -727,7 +727,7 @@ export default function CrearCuenta() {
                         onChange={(e) =>
                           setGuiaForm({ ...guiaForm, licencia: e.target.value })
                         }
-                        placeholder="LIC-2024-0101"
+                        placeholder="Ej. LIC-0000-0000"
                         required
                       />
                     </div>
@@ -745,7 +745,7 @@ export default function CrearCuenta() {
                             acreditacion: e.target.value,
                           })
                         }
-                        placeholder="Guía Nacional de Turismo"
+                        placeholder="Ej. Guía Certificado de Turismo"
                         required
                       />
                     </div>
@@ -932,7 +932,7 @@ export default function CrearCuenta() {
                             rif_comercio_aliado: e.target.value,
                           })
                         }
-                        placeholder="J-40123456-7"
+                        placeholder="Ej. J-00000000-0"
                         required
                       />
                     </div>
@@ -950,7 +950,7 @@ export default function CrearCuenta() {
                             razon_social: e.target.value,
                           })
                         }
-                        placeholder="Cacao Oriente Chocolatería C.A."
+                        placeholder="Ej. Posada El Mirador C.A."
                         required
                       />
                     </div>
@@ -1009,7 +1009,7 @@ export default function CrearCuenta() {
                             nro_permiso_sanitario: e.target.value,
                           })
                         }
-                        placeholder="PS-DC-2026-0100"
+                        placeholder="Ej. PS-XX-0000-0000"
                         required
                       />
                     </div>
@@ -1064,7 +1064,7 @@ export default function CrearCuenta() {
                             cuenta_bancaria: e.target.value,
                           })
                         }
-                        placeholder="01020123456789012345"
+                        placeholder="Ej. 00000000000000000000"
                         required
                       />
                     </div>
@@ -1148,7 +1148,7 @@ export default function CrearCuenta() {
                             rif_institucion: e.target.value,
                           })
                         }
-                        placeholder="G-20009876-1"
+                        placeholder="Ej. G-00000000-0"
                         required
                       />
                     </div>
@@ -1186,7 +1186,7 @@ export default function CrearCuenta() {
                           denominacion_oficial: e.target.value,
                         })
                       }
-                      placeholder="Instituto del Patrimonio Cultural"
+                      placeholder="Ej. Dirección de Turismo Municipal"
                       required
                     />
                   </div>
@@ -1205,7 +1205,7 @@ export default function CrearCuenta() {
                             funcionario_designado: e.target.value,
                           })
                         }
-                        placeholder="Lic. Marta Quintero"
+                        placeholder="Ej. Lic. Nombre Apellido"
                         required
                       />
                     </div>
@@ -1223,7 +1223,7 @@ export default function CrearCuenta() {
                             decreto_de_adscripcion: e.target.value,
                           })
                         }
-                        placeholder="Decreto N.º 2.345, Gaceta Oficial 40.215"
+                        placeholder="Ej. Decreto N.º 0000, Gaceta Oficial 00.000"
                         required
                       />
                     </div>
