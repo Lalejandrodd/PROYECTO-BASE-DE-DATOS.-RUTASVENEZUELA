@@ -678,7 +678,7 @@ const REPORTES = {
     const { desde, hasta } = leerFechas(p);
     const { rows: cuentas } = await query(`
       SELECT rol, estado_cuenta, COUNT(*)::int AS cuentas
-        FROM seguridad.cuenta_usuario
+        FROM seguridad.fn_listar_cuentas_usuario(NULL, NULL, NULL)
        GROUP BY 1, 2 ORDER BY 1, 2`);
     const { rows: [t] } = await query(`
       SELECT (SELECT COUNT(*) FROM hito)::int                AS hitos,
@@ -779,18 +779,18 @@ const REPORTES = {
     const rol = textoOpcional(p.rol);
     const { rows: altas } = await query(`
       SELECT to_char(date_trunc('month', fecha_registro), 'YYYY-MM') AS mes, rol, COUNT(*)::int AS altas
-        FROM seguridad.cuenta_usuario
+        FROM seguridad.fn_listar_cuentas_usuario(NULL, NULL, NULL)
        WHERE fecha_registro >= $1::date AND fecha_registro < $2::date + 1 AND ($3::text IS NULL OR rol = $3)
        GROUP BY 1, 2 ORDER BY 1, 2`, [desde, hasta, rol]);
     const { rows: pendientes } = await query(`
       SELECT nombre_mostrar AS cuenta, rol, to_char(fecha_registro, 'YYYY-MM-DD') AS solicitada,
              (CURRENT_DATE - fecha_registro::date) AS dias_esperando
-        FROM seguridad.cuenta_usuario
+        FROM seguridad.fn_listar_cuentas_usuario(NULL, NULL, NULL)
        WHERE estado_cuenta = 'Pendiente' AND ($1::text IS NULL OR rol = $1)
        ORDER BY dias_esperando DESC`, [rol]);
     const { rows: inactivas } = await query(`
       SELECT nombre_mostrar AS cuenta, rol, COALESCE(to_char(ultimo_acceso, 'YYYY-MM-DD'), 'nunca') AS ultimo_acceso
-        FROM seguridad.cuenta_usuario
+        FROM seguridad.fn_listar_cuentas_usuario(NULL, NULL, NULL)
        WHERE estado_cuenta = 'Activa'
          AND (ultimo_acceso IS NULL OR ultimo_acceso < NOW() - INTERVAL '90 days')
          AND ($1::text IS NULL OR rol = $1)

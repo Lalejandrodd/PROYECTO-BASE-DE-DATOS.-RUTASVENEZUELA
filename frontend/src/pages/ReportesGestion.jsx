@@ -157,7 +157,7 @@ function Contenido() {
             {reporte.cargando && <p>Cargando el reporte…</p>}
             {reporte.error && <StatusFeedback type="error" title="No se pudo generar el reporte" message={reporte.error.message} />}
 
-            {reporte.data && !reporte.cargando && (
+            {reporte.data && !reporte.cargando && !reporte.error && (
               <>
                 <div className="kpi-grid">
                   {reporte.data.kpis.map((k) => (
