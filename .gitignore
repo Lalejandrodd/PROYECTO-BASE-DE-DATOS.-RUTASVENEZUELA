@@ -4,6 +4,7 @@ node_modules/
 # Variables de entorno (solo se sube .env.example)
 .env
 .env.*
+database/.env
 !.env.example
 
 # Builds
