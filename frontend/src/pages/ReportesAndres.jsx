@@ -325,7 +325,7 @@ export default function ReportesAndres() {
           </ul>
         </aside>
 
-        <section className="detail-panel">
+        <section className="detail-panel report-detail-panel">
           <span className="badge badge--warn">{activeCodigo}</span>
           <h2 style={{ fontSize: '1.4rem', margin: '.5rem 0 .25rem' }}>
             {activeReport?.titulo ?? `Reporte ${activeCodigo}`}

@@ -275,6 +275,36 @@
   background: transparent;
 }
 
+/* Ajuste proporcional y scroll limpio en reportes RG/RC */
+.report-detail-panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.report-detail-panel .kpi-card__value {
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+}
+
+.report-detail-panel .table-card {
+  max-width: 100%;
+}
+
+.report-detail-panel .table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.report-detail-panel .data-table {
+  font-size: 0.85rem;
+}
+
+.report-detail-panel .data-table th,
+.report-detail-panel .data-table td {
+  padding: 0.65rem 0.75rem;
+}
+
 @media (max-width: 920px) {
   .two-col-panel,
   .plan-row {

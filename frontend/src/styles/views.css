@@ -166,7 +166,7 @@
 /* Layout de 2 columnas con sidebar de filtros (como Rutas y Transporte en el mockup) */
 .explorer-layout {
   display: grid;
-  grid-template-columns: 270px 1fr;
+  grid-template-columns: 270px minmax(0, 1fr);
   gap: 2rem;
   align-items: start;
 }
@@ -950,6 +950,8 @@
   padding: 2rem;
   margin-bottom: 2.2rem;
   box-shadow: 0 12px 32px rgba(14, 20, 16, 0.06);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .detail-panel__grid {
