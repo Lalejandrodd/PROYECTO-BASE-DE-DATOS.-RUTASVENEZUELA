@@ -2,6 +2,13 @@
 import { query, withTransaction } from '../config/db.js';
 import { asyncHandler, ok, created, badRequest, notFoundError } from '../utils/http.js';
 
+// Los procedimientos almacenados (script 14) validan con RAISE EXCEPTION (código P0001).
+// RR5 -> 400; ruta o recorrido inexistente -> 404.
+function traducirErrorPg(err) {
+  if (err?.code !== 'P0001') return err;
+  return /^RR5/.test(err.message) ? badRequest(err.message) : notFoundError(err.message);
+}
+
 /**
  * GET /api/recorridos
  * Lista todos los recorridos registrados en `completa` junto con la ruta y sus hitos.
@@ -84,20 +91,21 @@ export const iniciarRecorrido = asyncHandler(async (req, res) => {
   const ir = Number(id_ruta);
   const iv = Number(id_visitante) || 1;
 
+  // La validación de la ruta y el INSERT viven en sp_iniciar_recorrido; el trigger RR5 valida las fechas.
   const result = await withTransaction(async (client) => {
-    const { rows: ruta } = await client.query(`
-      SELECT 1 FROM ruta WHERE id_estado = $1 AND id_municipio = $2 AND id_ruta = $3
-    `, [ie, im, ir]);
-    if (ruta.length === 0) throw notFoundError('Ruta no encontrada.');
-
-    const ahora = new Date();
-    const { rows: [inserted] } = await client.query(`
-      INSERT INTO completa (id_visitante, id_estado, id_municipio, id_ruta, fecha_hora_inicio, fecha_hora_fin)
-      VALUES ($1, $2, $3, $4, $5, NULL)
-      RETURNING *
-    `, [iv, ie, im, ir, ahora]);
-
-    return inserted;
+    try {
+      await client.query('CALL sp_iniciar_recorrido($1, $2, $3, $4)', [iv, ie, im, ir]);
+    } catch (err) {
+      throw traducirErrorPg(err);
+    }
+    const { rows: [row] } = await client.query(`
+      SELECT * FROM completa
+       WHERE id_visitante = $1 AND id_estado = $2 AND id_municipio = $3 AND id_ruta = $4
+         AND fecha_hora_fin IS NULL
+       ORDER BY fecha_hora_inicio DESC
+       LIMIT 1
+    `, [iv, ie, im, ir]);
+    return row;
   });
 
   created(res, result);
@@ -124,23 +132,19 @@ export const finalizarRecorrido = asyncHandler(async (req, res) => {
   }
   const [iv, ie, im, ir, ts] = partes;
   const inicio = new Date(ts);
-  const ahora = new Date();
+
+  // sp_finalizar_recorrido actualiza fecha_hora_fin y lanza error si no hay un recorrido en curso.
+  try {
+    await query('CALL sp_finalizar_recorrido($1, $2, $3, $4, $5)', [iv, ie, im, ir, inicio]);
+  } catch (err) {
+    throw traducirErrorPg(err);
+  }
 
   const { rows } = await query(`
-    UPDATE completa
-       SET fecha_hora_fin = $1
-     WHERE id_visitante = $2
-       AND id_estado = $3
-       AND id_municipio = $4
-       AND id_ruta = $5
-       AND fecha_hora_inicio = $6
-       AND fecha_hora_fin IS NULL
-     RETURNING *
-  `, [ahora, iv, ie, im, ir, inicio]);
-
-  if (rows.length === 0) {
-    throw notFoundError('Recorrido en curso no encontrado.');
-  }
+    SELECT * FROM completa
+     WHERE id_visitante = $1 AND id_estado = $2 AND id_municipio = $3
+       AND id_ruta = $4 AND fecha_hora_inicio = $5
+  `, [iv, ie, im, ir, inicio]);
 
   ok(res, rows[0]);
 });
