@@ -4,10 +4,36 @@ import Layout from '../components/layout/Layout';
 import DataTable from '../components/common/DataTable';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import { useApi } from '../hooks/useApi';
+import { api } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { useImageLoading } from '../hooks/useImageLoading';
-import { CATEGORIAS_HITO } from '../data/mockData';
 import '../styles/views.css';
 import bannerHitos from '../assets/bg-teatro.jpg';
+
+const ICONO_CATEGORIA = {
+  'arquitectura colonial': 'account_balance',
+  'arquitectura contemporánea': 'apartment',
+  'bulevar costero': 'beach_access',
+  'casco histórico': 'location_city',
+  'edificio institucional': 'domain',
+  'edificio religioso': 'church',
+  fortificación: 'fort',
+  'hacienda histórica': 'villa',
+  iglesia: 'church',
+  mirador: 'visibility',
+  'monumento histórico': 'account_balance',
+  'monumento religioso': 'church',
+  museo: 'museum',
+  'obra de arte urbano': 'palette',
+  'parque cultural': 'park',
+  'parque recreacional': 'park',
+  'patrimonio colonial': 'museum',
+  'patrimonio industrial': 'factory',
+  'patrimonio natural': 'landscape',
+  plaza: 'park',
+  'sitio natural': 'landscape',
+  'turismo gastronómico': 'restaurant',
+};
 
 const BADGE_ESTADO = {
   disponible: 'badge--ok',
@@ -200,13 +226,37 @@ function BuscadorHitos({ texto, setTexto, resultados, onElegir }) {
 }
 
 export default function Hitos() {
-  const { data: hitosData, cargando: c1 } = useApi('/hitos');
+  const { user, token } = useAuth();
+  const esAdmin = user?.rol === 'administrador';
+  const { data: hitosData, cargando: c1, recargar: recargarHitos } = useApi('/hitos');
   const { data: estadosData, cargando: c2 } = useApi('/territorio/estados');
   const { data: municipiosData } = useApi('/territorio/municipios');
   const { data: parroquiasData } = useApi('/territorio/parroquias');
   const { data: rutasData } = useApi('/rutas');
 
   const hitos = hitosData ?? [];
+
+  const categoriasReales = useMemo(() => {
+    const unicas = new Set();
+    for (const h of hitos) {
+      for (const c of h.categorias || []) {
+        if (c) unicas.add(c);
+      }
+    }
+    return [...unicas].sort((a, b) => a.localeCompare(b, 'es'));
+  }, [hitos]);
+
+  const categoriasMenu = useMemo(
+    () => [
+      { id: 'todas', label: 'Todos', icon: 'apps' },
+      ...categoriasReales.map((cat) => ({
+        id: cat,
+        label: cat.charAt(0).toUpperCase() + cat.slice(1),
+        icon: ICONO_CATEGORIA[cat] ?? 'place',
+      })),
+    ],
+    [categoriasReales]
+  );
   const estadosAll = estadosData ?? [];
   const municipiosAll = municipiosData ?? [];
   const parroquiasAll = parroquiasData ?? [];
@@ -226,6 +276,129 @@ export default function Hitos() {
   const [hitoActivo, setHitoActivo] = useState(null);
   const [pagina, setPagina] = useState(1);
   const ITEMS_POR_PAGINA = 12;
+  const catStripRef = useRef(null);
+
+  const moverCategorias = (dir) => {
+    const el = catStripRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (maxScroll <= 0) return;
+    const paso = el.clientWidth + 12;
+    if (dir > 0) {
+      if (el.scrollLeft >= maxScroll - 4) {
+        el.scrollTo({ left: 0, behavior: 'smooth' });
+      } else {
+        el.scrollBy({ left: paso, behavior: 'smooth' });
+      }
+    } else if (el.scrollLeft <= 4) {
+      el.scrollTo({ left: maxScroll, behavior: 'smooth' });
+    } else {
+      el.scrollBy({ left: -paso, behavior: 'smooth' });
+    }
+  };
+
+  const [crearAbierto, setCrearAbierto] = useState(false);
+  const [guardandoHito, setGuardandoHito] = useState(false);
+  const [errorCrear, setErrorCrear] = useState('');
+  const [exitoCrear, setExitoCrear] = useState('');
+  const [nuevoHito, setNuevoHito] = useState({
+    id_estado: '',
+    id_municipio: '',
+    id_parroquia: '',
+    nombre_hito: '',
+    latitud_hito: '',
+    longitud_hito: '',
+    elevacion_hito: '0',
+    estado_operativo_hito: 'disponible',
+    es_libre_acceso: true,
+    hora_apertura_hito: '09:00',
+    horario_cierre_hito: '17:00',
+    categorias: ['monumento histórico'],
+  });
+
+  const municipiosCrear = useMemo(
+    () =>
+      nuevoHito.id_estado
+        ? municipiosAll.filter((m) => String(m.id_estado) === String(nuevoHito.id_estado))
+        : [],
+    [municipiosAll, nuevoHito.id_estado]
+  );
+
+  const parroquiasCrear = useMemo(
+    () =>
+      nuevoHito.id_municipio
+        ? parroquiasAll.filter(
+            (p) =>
+              String(p.id_estado) === String(nuevoHito.id_estado) &&
+              String(p.id_municipio) === String(nuevoHito.id_municipio)
+          )
+        : [],
+    [parroquiasAll, nuevoHito.id_estado, nuevoHito.id_municipio]
+  );
+
+  const toggleCategoriaNuevo = (cat) => {
+    setNuevoHito((prev) => ({
+      ...prev,
+      categorias: prev.categorias.includes(cat)
+        ? prev.categorias.filter((c) => c !== cat)
+        : [...prev.categorias, cat],
+    }));
+  };
+
+  const crearHitoSubmit = async (e) => {
+    e.preventDefault();
+    setErrorCrear('');
+    setExitoCrear('');
+    if (!nuevoHito.id_estado || !nuevoHito.id_municipio || !nuevoHito.id_parroquia || !nuevoHito.nombre_hito.trim()) {
+      return setErrorCrear('Completa estado, municipio, parroquia y nombre del hito.');
+    }
+    const lat = Number(nuevoHito.latitud_hito);
+    const lng = Number(nuevoHito.longitud_hito);
+    if (Number.isNaN(lat) || lat < -90 || lat > 90 || Number.isNaN(lng) || lng < -180 || lng > 180) {
+      return setErrorCrear('Latitud (-90 a 90) y longitud (-180 a 180) deben ser válidas (RD2).');
+    }
+    if (nuevoHito.categorias.length === 0) {
+      return setErrorCrear('Selecciona al menos una categoría (RH1).');
+    }
+    if (!nuevoHito.es_libre_acceso && (!nuevoHito.hora_apertura_hito || !nuevoHito.horario_cierre_hito || nuevoHito.hora_apertura_hito >= nuevoHito.horario_cierre_hito)) {
+      return setErrorCrear('Si no es de libre acceso, la hora de apertura debe ser menor que la de cierre (RH2/RD12).');
+    }
+
+    setGuardandoHito(true);
+    try {
+      await api('/hitos', {
+        method: 'POST',
+        token,
+        body: {
+          id_estado: Number(nuevoHito.id_estado),
+          id_municipio: Number(nuevoHito.id_municipio),
+          id_parroquia: Number(nuevoHito.id_parroquia),
+          nombre_hito: nuevoHito.nombre_hito.trim(),
+          latitud_hito: lat,
+          longitud_hito: lng,
+          elevacion_hito: Number(nuevoHito.elevacion_hito || 0),
+          estado_operativo_hito: nuevoHito.estado_operativo_hito,
+          es_libre_acceso: nuevoHito.es_libre_acceso,
+          hora_apertura_hito: nuevoHito.es_libre_acceso ? null : nuevoHito.hora_apertura_hito,
+          horario_cierre_hito: nuevoHito.es_libre_acceso ? null : nuevoHito.horario_cierre_hito,
+          categorias: nuevoHito.categorias,
+        },
+      });
+      await recargarHitos();
+      setExitoCrear(`Hito "${nuevoHito.nombre_hito.trim()}" registrado en PostgreSQL.`);
+      setCrearAbierto(false);
+      setNuevoHito((prev) => ({
+        ...prev,
+        nombre_hito: '',
+        latitud_hito: '',
+        longitud_hito: '',
+      }));
+    } catch (err) {
+      setErrorCrear(err.message || 'No se pudo registrar el hito.');
+    } finally {
+      setGuardandoHito(false);
+    }
+  };
 
   useEffect(() => {
     setPagina(1);
@@ -303,23 +476,43 @@ export default function Hitos() {
       </section>
 
       <div className="wrap">
-        {/* Barra horizontal de categorías (RF-20 / Mockup W10) */}
-        <div className="cat-strip" role="tablist" aria-label="Categorías de hitos">
-          {CATEGORIAS_HITO.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              role="tab"
-              aria-selected={categoriaActiva === cat.id}
-              className={`cat-tile${categoriaActiva === cat.id ? ' is-active' : ''}`}
-              onClick={() => setCategoriaActiva(cat.id)}
-            >
-              <span className="icon" aria-hidden="true">
-                {cat.icon.toLowerCase()}
-              </span>
-              <span>{cat.label}</span>
-            </button>
-          ))}
+        {/* Barra horizontal de categorías reales desde PostgreSQL (RF-20 / Mockup W10) */}
+        <div className="cat-carousel">
+          <button
+            type="button"
+            className="cat-nav-btn"
+            aria-label="Categorías anteriores"
+            onClick={() => moverCategorias(-1)}
+          >
+            <span className="icon">chevron_left</span>
+          </button>
+
+          <div className="cat-strip" ref={catStripRef} role="tablist" aria-label="Categorías de hitos">
+            {categoriasMenu.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={categoriaActiva === cat.id}
+                className={`cat-tile${categoriaActiva === cat.id ? ' is-active' : ''}`}
+                onClick={() => setCategoriaActiva(cat.id)}
+              >
+                <span className="icon" aria-hidden="true">
+                  {cat.icon.toLowerCase()}
+                </span>
+                <span>{cat.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="cat-nav-btn"
+            aria-label="Siguientes categorías"
+            onClick={() => moverCategorias(1)}
+          >
+            <span className="icon">chevron_right</span>
+          </button>
         </div>
 
         {/* Barra de herramientas y filtros en cascada */}
@@ -408,8 +601,204 @@ export default function Hitos() {
             >
               <span className="icon" style={{ fontSize: 18 }}>table_rows</span> Tabla
             </button>
+            {esAdmin && (
+              <button
+                type="button"
+                className="btn btn--sm"
+                onClick={() => {
+                  setErrorCrear('');
+                  setExitoCrear('');
+                  setCrearAbierto((v) => !v);
+                }}
+              >
+                <span className="icon" style={{ fontSize: 18 }}>{crearAbierto ? 'close' : 'add'}</span>
+                {crearAbierto ? 'Cancelar' : 'Nuevo hito'}
+              </button>
+            )}
           </div>
         </div>
+
+        {exitoCrear && (
+          <div className="detail-panel" style={{ borderLeft: '4px solid #16a34a', marginBottom: '1rem', padding: '0.85rem 1.25rem' }}>
+            <strong style={{ color: '#15803d' }}>{exitoCrear}</strong>
+          </div>
+        )}
+
+        {esAdmin && crearAbierto && (
+          <section className="detail-panel" aria-label="Registrar nuevo hito" style={{ marginBottom: '1.5rem' }}>
+            <h2 style={{ fontSize: '1.3rem', marginBottom: '1rem' }}>Registrar nuevo hito (Administrador)</h2>
+            {errorCrear && (
+              <p style={{ color: '#b91c1c', fontWeight: 600, marginBottom: '0.85rem' }}>{errorCrear}</p>
+            )}
+            <form onSubmit={crearHitoSubmit}>
+              <div className="form-grid">
+                <div className="form-field">
+                  <label>Estado *</label>
+                  <select
+                    className="select-field"
+                    value={nuevoHito.id_estado}
+                    onChange={(e) => setNuevoHito((p) => ({ ...p, id_estado: e.target.value, id_municipio: '', id_parroquia: '' }))}
+                    required
+                  >
+                    <option value="">Selecciona estado</option>
+                    {estadosAll.map((e) => (
+                      <option key={e.id_estado} value={e.id_estado}>{e.nombre_estado}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label>Municipio *</label>
+                  <select
+                    className="select-field"
+                    value={nuevoHito.id_municipio}
+                    disabled={!nuevoHito.id_estado}
+                    onChange={(e) => setNuevoHito((p) => ({ ...p, id_municipio: e.target.value, id_parroquia: '' }))}
+                    required
+                  >
+                    <option value="">Selecciona municipio</option>
+                    {municipiosCrear.map((m) => (
+                      <option key={m.id_municipio} value={m.id_municipio}>{m.nombre_municipio}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label>Parroquia *</label>
+                  <select
+                    className="select-field"
+                    value={nuevoHito.id_parroquia}
+                    disabled={!nuevoHito.id_municipio}
+                    onChange={(e) => setNuevoHito((p) => ({ ...p, id_parroquia: e.target.value }))}
+                    required
+                  >
+                    <option value="">Selecciona parroquia</option>
+                    {parroquiasCrear.map((p) => (
+                      <option key={p.id_parroquia} value={p.id_parroquia}>{p.nombre_parroquia}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label>Nombre del hito *</label>
+                  <input
+                    className="input-field"
+                    value={nuevoHito.nombre_hito}
+                    onChange={(e) => setNuevoHito((p) => ({ ...p, nombre_hito: e.target.value }))}
+                    placeholder="Ej. Casa del Vínculo"
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Latitud (RD2) *</label>
+                  <input
+                    type="number"
+                    step="0.000001"
+                    className="input-field"
+                    value={nuevoHito.latitud_hito}
+                    onChange={(e) => setNuevoHito((p) => ({ ...p, latitud_hito: e.target.value }))}
+                    placeholder="Ej. 10.506100"
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Longitud (RD2) *</label>
+                  <input
+                    type="number"
+                    step="0.000001"
+                    className="input-field"
+                    value={nuevoHito.longitud_hito}
+                    onChange={(e) => setNuevoHito((p) => ({ ...p, longitud_hito: e.target.value }))}
+                    placeholder="Ej. -66.914600"
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Elevación (m)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    className="input-field"
+                    value={nuevoHito.elevacion_hito}
+                    onChange={(e) => setNuevoHito((p) => ({ ...p, elevacion_hito: e.target.value }))}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Estado operativo</label>
+                  <select
+                    className="select-field"
+                    value={nuevoHito.estado_operativo_hito}
+                    onChange={(e) => setNuevoHito((p) => ({ ...p, estado_operativo_hito: e.target.value }))}
+                  >
+                    <option value="disponible">Disponible</option>
+                    <option value="en restauración">En restauración</option>
+                    <option value="clausurado temporalmente">Clausurado temporalmente</option>
+                    <option value="cerrado permanentemente">Cerrado permanentemente</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ marginTop: '0.85rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
+                <label className="filter-check">
+                  <input
+                    type="checkbox"
+                    checked={nuevoHito.es_libre_acceso}
+                    onChange={(e) => setNuevoHito((p) => ({ ...p, es_libre_acceso: e.target.checked }))}
+                  />
+                  Libre acceso (RH2)
+                </label>
+                {!nuevoHito.es_libre_acceso && (
+                  <>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}>
+                      Apertura:
+                      <input
+                        type="time"
+                        className="input-field"
+                        style={{ width: 'auto' }}
+                        value={nuevoHito.hora_apertura_hito}
+                        onChange={(e) => setNuevoHito((p) => ({ ...p, hora_apertura_hito: e.target.value }))}
+                        required
+                      />
+                    </label>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}>
+                      Cierre:
+                      <input
+                        type="time"
+                        className="input-field"
+                        style={{ width: 'auto' }}
+                        value={nuevoHito.horario_cierre_hito}
+                        onChange={(e) => setNuevoHito((p) => ({ ...p, horario_cierre_hito: e.target.value }))}
+                        required
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
+
+              <div style={{ marginTop: '0.85rem' }}>
+                <small style={{ display: 'block', fontWeight: 700, marginBottom: '0.45rem' }}>
+                  Categorías (mínimo 1 — RH1) *
+                </small>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+                  {categoriasReales.map((cat) => (
+                    <label key={cat} className="filter-check">
+                      <input
+                        type="checkbox"
+                        checked={nuevoHito.categorias.includes(cat)}
+                        onChange={() => toggleCategoriaNuevo(cat)}
+                      />
+                      {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ marginTop: '1.15rem', display: 'flex', gap: '0.6rem' }}>
+                <button type="submit" className="btn btn--sm" disabled={guardandoHito}>
+                  <span className="icon" style={{ fontSize: 18 }}>save</span>
+                  {guardandoHito ? 'Guardando...' : 'Guardar hito'}
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
 
         {/* Ficha Integral del Hito seleccionado (RV-01 / RF-20 / RF-25) */}
         {hitoActivo && (
@@ -488,8 +877,11 @@ export default function Hitos() {
                   </div>
                   <div className="kv-box">
                     <small>Valoración</small>
-                    <strong>
-                      ★ {hitoActivo.calificacion} ({hitoActivo.resenas} reseñas)
+                    <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <span className="icon" style={{ color: 'var(--c-orange)', fontSize: '18px' }}>
+                        star
+                      </span>
+                      {hitoActivo.calificacion} ({hitoActivo.resenas} reseñas)
                     </strong>
                   </div>
                 </div>

@@ -4,7 +4,8 @@ import { api } from '../api/client';
 
 // const { data, cargando, error, recargar } = useApi('/vias?estado=abierta');
 // Si path es null no pide nada (útil cuando falta elegir algo antes).
-export function useApi(path) {
+// Para datos que exigen sesión: useApi('/reportes-gestion', { token })
+export function useApi(path, { token } = {}) {
   const [data, setData] = useState(null);
   const [cargando, setCargando] = useState(Boolean(path));
   const [error, setError] = useState(null);
@@ -14,13 +15,13 @@ export function useApi(path) {
     setCargando(true);
     setError(null);
     try {
-      setData(await api(path));
+      setData(await api(path, { token }));
     } catch (e) {
       setError(e);
     } finally {
       setCargando(false);
     }
-  }, [path]);
+  }, [path, token]);
 
   useEffect(() => { recargar(); }, [recargar]);
 

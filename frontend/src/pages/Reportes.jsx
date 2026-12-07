@@ -1,32 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import DataTable from '../components/common/DataTable';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import { useApi } from '../hooks/useApi';
-import { REPORTES_CATALOGO } from '../data/mockData';
+import { useAuth } from '../context/AuthContext';
 import '../styles/views.css';
 import bannerReportes from '../assets/bg-hacienda-la-trinidad.jpg';
 
-const REPORTES_VISITANTE = REPORTES_CATALOGO.filter((r) => r.rol === 'Visitante');
+const REPORTES_VISITANTE = [
+  { codigo: 'RV-01', rol: 'Visitante', titulo: 'Ficha integral del hito y cobertura en rutas' },
+  { codigo: 'RV-02', rol: 'Visitante', titulo: 'Rutas por categoría y territorio' },
+  { codigo: 'RV-03', rol: 'Visitante', titulo: 'Servicios en ruta y tiempo estimado de llegada (ETA)' },
+  { codigo: 'RV-04', rol: 'Visitante', titulo: 'Valoraciones y seguridad de una ruta' },
+  { codigo: 'RV-05', rol: 'Visitante', titulo: 'Recursos de realidad aumentada cercanos' },
+  { codigo: 'RV-06', rol: 'Visitante', titulo: 'Paradas de trasbordo y operatividad de vías' },
+  { codigo: 'RV-07', rol: 'Visitante', titulo: 'Experiencias promocionales vigentes por recorrido' },
+  { codigo: 'RV-08', rol: 'Visitante', titulo: 'Recomendación inteligente de recorridos' },
+  { codigo: 'RV-09', rol: 'Visitante', titulo: 'El pasaporte turístico' },
+];
 
 const CATALOGO_OTROS_ROLES = {
-  institucion: {
-    titulo: 'Reportes de Institución',
-    subtitulo: 'Tableros de afluencia territorial, conservación de hitos, incidencias y accesibilidad (RI-01 a RI-09).',
-    responsable: 'Módulo Institucional (Lilian)',
-    items: [
-      { codigo: 'RI-01', titulo: 'Afluencia de visitantes por territorio' },
-      { codigo: 'RI-02', titulo: 'Estado de conservación y operatividad de hitos' },
-      { codigo: 'RI-03', titulo: 'Tablero de incidencias y tiempos de respuesta' },
-      { codigo: 'RI-04', titulo: 'Incidencias vencidas o sin verificar' },
-      { codigo: 'RI-05', titulo: 'Estado de la red vial y del transporte' },
-      { codigo: 'RI-06', titulo: 'Demanda de servicios en ruta' },
-      { codigo: 'RI-07', titulo: 'Percepción de seguridad' },
-      { codigo: 'RI-08', titulo: 'Accesibilidad e inclusión' },
-      { codigo: 'RI-09', titulo: 'Perfil del visitante' },
-    ],
-  },
   guia: {
     titulo: 'Reportes del Guía',
     subtitulo: 'Agenda de experiencias, desempeño de rutas, ingresos, incidencias y perfil de visitantes (RG-01 a RG-05).',
@@ -37,16 +31,6 @@ const CATALOGO_OTROS_ROLES = {
       { codigo: 'RG-03', titulo: 'Ingresos por credenciales validadas' },
       { codigo: 'RG-04', titulo: 'Incidencias activas en mis rutas' },
       { codigo: 'RG-05', titulo: 'Perfil de los visitantes de mis rutas' },
-    ],
-  },
-  administrador: {
-    titulo: 'Reportes del Administrador',
-    subtitulo: 'Panel general de plataforma, auditoría de calidad del catálogo y crecimiento por rol (RA-01 a RA-03).',
-    responsable: 'Módulo Administrativo (Lilian)',
-    items: [
-      { codigo: 'RA-01', titulo: 'Panel general de la plataforma' },
-      { codigo: 'RA-02', titulo: 'Auditoría de calidad del catálogo' },
-      { codigo: 'RA-03', titulo: 'Crecimiento y actividad por rol' },
     ],
   },
 };
@@ -72,7 +56,9 @@ const haversine3D = (lat1, lng1, alt1, lat2, lng2, alt2) => {
 };
 
 export default function Reportes() {
+  const { user, isAuthenticated } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const rolActual = isAuthenticated && user?.rol ? user.rol : 'invitado';
   const rolUrl = (searchParams.get('rol') || 'visitante').toLowerCase();
   const codigoUrl = searchParams.get('codigo');
   const [codigoActivo, setCodigoActivo] = useState(
@@ -238,7 +224,11 @@ export default function Reportes() {
     );
 
   const infoActivo = REPORTES_VISITANTE.find((r) => r.codigo === codigoActivo);
-  const otroRol = rolUrl !== 'visitante' ? CATALOGO_OTROS_ROLES[rolUrl] : null;
+  const puedeVerOtroRol =
+    rolUrl !== 'visitante' &&
+    Boolean(CATALOGO_OTROS_ROLES[rolUrl]) &&
+    (rolActual === 'administrador' || rolActual === rolUrl);
+  const otroRol = puedeVerOtroRol ? CATALOGO_OTROS_ROLES[rolUrl] : null;
 
   const descargarReporteApi = () => {
     const slug = codigoActivo.toLowerCase().replace('-', '');
@@ -251,6 +241,11 @@ export default function Reportes() {
     if (codigoActivo === 'RV-09' && recSel) url += `?id_visitante=${recSel.id_visitante}&id_estado=${recSel.id_estado}&id_municipio=${recSel.id_municipio}&id_ruta=${recSel.id_ruta}&fecha_hora_inicio=${encodeURIComponent(recSel.fecha_hora_inicio)}`;
     window.open(url, '_blank', 'noopener');
   };
+
+  // Los reportes de la institución y del administrador están en su propia página.
+  if (rolUrl === 'institucion' || rolUrl === 'administrador') {
+    return <Navigate to={`/reportes/gestion?grupo=${rolUrl === 'administrador' ? 'RA' : 'RI'}`} replace />;
+  }
 
   return (
     <Layout flush>
@@ -358,8 +353,8 @@ export default function Reportes() {
                           <div className="kv-box"><small>Coordenadas</small><strong>{hitoSel.latitud_hito}, {hitoSel.longitud_hito} · {hitoSel.elevacion_hito} m</strong></div>
                           <div className="kv-box"><small>Estado operativo</small><strong>{hitoSel.estado_operativo_hito}</strong></div>
                           <div className="kv-box"><small>Acceso</small><strong>{hitoSel.es_libre_acceso ? 'Libre acceso' : `${hitoSel.hora_apertura_hito} – ${hitoSel.horario_cierre_hito}`}</strong></div>
-                          <div className="kv-box"><small>Calificación promedio</small><strong>{rv01Data?.hito?.calificacion_promedio ?? '—'} ★</strong></div>
-                          <div className="kv-box"><small>Seguridad promedio</small><strong>{rv01Data?.hito?.seguridad_promedio ?? '—'} ★</strong></div>
+                          <div className="kv-box"><small>Calificación promedio</small><strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>{rv01Data?.hito?.calificacion_promedio ?? '—'} <span className="icon" style={{ color: 'var(--c-orange)', fontSize: '18px' }}>star</span></strong></div>
+                          <div className="kv-box"><small>Seguridad promedio</small><strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>{rv01Data?.hito?.seguridad_promedio ?? '—'} <span className="icon" style={{ color: 'var(--c-orange)', fontSize: '18px' }}>star</span></strong></div>
                           <div className="kv-box"><small>N.º de recursos AR</small><strong>{hitoSel.anclajes_count ?? rv01Data?.hito?.anclajes?.length ?? 0}</strong></div>
                           <div className="kv-box"><small>Incidencias activas</small><strong>{rv01Data?.incidencias_activas?.length ?? 0}</strong></div>
                         </div>
@@ -477,8 +472,8 @@ export default function Reportes() {
                     {codigoActivo === 'RV-04' && (
                       <>
                         <div className="kv-grid" style={{ marginBottom: '1rem' }}>
-                          <div className="kv-box"><small>Promedio de calificación</small><strong>{rv04Data?.resumen?.calificacion_promedio ?? 0} ★</strong></div>
-                          <div className="kv-box"><small>Promedio de seguridad</small><strong>{rv04Data?.resumen?.seguridad_promedio ?? 0} ★</strong></div>
+                          <div className="kv-box"><small>Promedio de calificación</small><strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>{rv04Data?.resumen?.calificacion_promedio ?? 0} <span className="icon" style={{ color: 'var(--c-orange)', fontSize: '18px' }}>star</span></strong></div>
+                          <div className="kv-box"><small>Promedio de seguridad</small><strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>{rv04Data?.resumen?.seguridad_promedio ?? 0} <span className="icon" style={{ color: 'var(--c-orange)', fontSize: '18px' }}>star</span></strong></div>
                           <div className="kv-box"><small>N.º de reseñas</small><strong>{rv04Data?.resumen?.total_resenas ?? 0}</strong></div>
                         </div>
                         <DataTable
@@ -616,7 +611,7 @@ export default function Reportes() {
                       {['monumento histórico', 'casco histórico', 'hacienda histórica', 'patrimonio natural', 'plaza', 'museo'].map((c) => (
                         <label key={c} className="filter-check">
                           <input type="checkbox" checked={intereses.includes(c)} onChange={() => toggleInteres(c)} />
-                          {c}
+                          {c.charAt(0).toUpperCase() + c.slice(1)}
                         </label>
                       ))}
                     </div>

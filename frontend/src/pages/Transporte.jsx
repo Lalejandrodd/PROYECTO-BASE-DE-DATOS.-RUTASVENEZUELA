@@ -12,6 +12,11 @@ import '../styles/views.css';
 import banner from '../assets/bg-maracaibo.jpg';
 
 const ICONO_MODALIDAD = { metro: 'subway', 'autobús urbano': 'directions_bus', embarcadero: 'directions_boat', teleférico: 'gondola_lift' };
+const fmtModalidad = (m) =>
+  String(m ?? '')
+    .split(' ')
+    .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : ''))
+    .join(' ');
 const BADGE_VIA = { abierta: 'badge--ok', 'cierre parcial': 'badge--warn', 'cierre total': 'badge--danger' };
 const BADGE_PARADA = { activa: 'badge--ok', 'en mantenimiento': 'badge--warn', 'fuera de servicio': 'badge--danger' };
 
@@ -37,7 +42,7 @@ function PestanaParadas() {
           <button key={m || 'todas'} type="button" role="tab" aria-selected={modalidad === m}
             className={`tab-btn${modalidad === m ? ' is-active' : ''}`} onClick={() => setModalidad(m)}>
             {m && <span className="icon" style={{ fontSize: 18, marginRight: 4 }}>{ICONO_MODALIDAD[m]}</span>}
-            {m || 'Todas'}
+            {m ? fmtModalidad(m) : 'Todas'}
           </button>
         ))}
       </div>
@@ -51,12 +56,12 @@ function PestanaParadas() {
           columns={[
             { key: 'codigo_oficial', label: 'Código', render: (r) => <code>{r.codigo_oficial}</code> },
             { key: 'nombre_parada', label: 'Parada' },
-            { key: 'modalidad_transporte', label: 'Modalidad' },
+            { key: 'modalidad_transporte', label: 'Modalidad', value: (r) => fmtModalidad(r.modalidad_transporte) },
             { key: 'nombre_estado', label: 'Ubicación', value: (r) => `${r.nombre_parroquia}, ${r.nombre_municipio}, ${r.nombre_estado}` },
             { key: 'horario', label: 'Horario', value: (r) => `${r.hora_apertura_parada} – ${r.hora_cierre_parada}` },
             { key: 'tarifa_basica', label: 'Tarifa', align: 'right', value: (r) => r.tarifa_basica.toFixed(2) },
             { key: 'estado_parada', label: 'Estado', render: (r) => <span className={`badge ${BADGE_PARADA[r.estado_parada]}`}>{r.estado_parada}</span> },
-            { key: 'apta_trasbordo', label: 'Apta trasbordo (RT2)', value: (r) => (r.apta_trasbordo ? 'sí' : 'no'),
+            { key: 'apta_trasbordo', label: 'Disponible para trasbordo', value: (r) => (r.apta_trasbordo ? 'sí' : 'no'),
               render: (r) => <span className={`badge ${r.apta_trasbordo ? 'badge--ok' : 'badge--danger'}`}>{r.apta_trasbordo ? 'Sí' : 'No: vía cerrada'}</span> },
           ]}
         />
@@ -68,7 +73,7 @@ function PestanaParadas() {
             {p && (
               <>
                 <h2 style={{ fontSize: '1.25rem' }}>{p.nombre_parada} <code>{p.codigo_oficial}</code></h2>
-                <p>{p.modalidad_transporte} · cada {p.frecuencia_paso_min} min · capacidad {p.capac_maxima} · accesibilidad: {p.accesibilidad_parada}</p>
+                <p>{fmtModalidad(p.modalidad_transporte)} · cada {p.frecuencia_paso_min} min · capacidad {p.capac_maxima} · accesibilidad: {p.accesibilidad_parada}</p>
                 <div className="form-grid">
                   <div>
                     <h3>Instalaciones</h3>
@@ -149,7 +154,7 @@ function PestanaPorRuta() {
               </li>
             ))}
           </ol>
-          <small>Por la regla RT2 no se muestran las paradas cuya vía tiene cierre total.</small>
+          <small>No se muestran las paradas cuya vía tiene cierre total.</small>
         </Estado>
       )}
     </>
@@ -179,7 +184,7 @@ function PestanaPorHito() {
             columns={[
               { key: 'distancia', label: 'Distancia (m)', align: 'right' },
               { key: 'nombre_parada', label: 'Parada' },
-              { key: 'modalidad_transporte', label: 'Modalidad' },
+              { key: 'modalidad_transporte', label: 'Modalidad', value: (r) => fmtModalidad(r.modalidad_transporte) },
               { key: 'horario', label: 'Horario', value: (r) => `${r.hora_apertura_parada} – ${r.hora_cierre_parada}` },
               { key: 'estado_parada', label: 'Estado', render: (r) => <span className={`badge ${BADGE_PARADA[r.estado_parada]}`}>{r.estado_parada}</span> },
             ]}

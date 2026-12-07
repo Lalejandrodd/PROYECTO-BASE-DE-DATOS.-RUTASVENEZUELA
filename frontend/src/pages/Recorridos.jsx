@@ -5,8 +5,9 @@ import DataTable from '../components/common/DataTable';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import { api } from '../api/client';
 import { useApi } from '../hooks/useApi';
+import { useAuth } from '../context/AuthContext';
 import '../styles/views.css';
-import bannerRecorridos from '../assets/bg-casco-historico.jpg';
+import bannerRecorridos from '../assets/bg-mapa.jpg';
 
 /* ==========================================================================
    Helpers
@@ -293,6 +294,7 @@ export default function Recorridos() {
   const { data: rutasData, cargando: c2 } = useApi('/rutas');
 
   const rutas = rutasData ?? [];
+  const { user, token } = useAuth();
   const [recorridos, setRecorridos] = useState([]);
   const [initialized, setInitialized] = useState(false);
   const [recActivo, setRecActivo] = useState(null);
@@ -323,7 +325,9 @@ export default function Recorridos() {
     try {
       const creado = await api('/recorridos/iniciar', {
         method: 'POST',
+        token,
         body: {
+          id_visitante: user?.id_visitante,
           id_estado: nuevo.id_estado,
           id_municipio: nuevo.id_municipio,
           id_ruta: nuevo.id_ruta,
@@ -371,7 +375,7 @@ export default function Recorridos() {
 
   const finalizarRecorrido = async (idRec) => {
     try {
-      await api(`/recorridos/${idRec}/finalizar`, { method: 'PUT' });
+      await api(`/recorridos/${idRec}/finalizar`, { method: 'PUT', token });
     } catch {
       // fallback local si aún no existe en BD
     }

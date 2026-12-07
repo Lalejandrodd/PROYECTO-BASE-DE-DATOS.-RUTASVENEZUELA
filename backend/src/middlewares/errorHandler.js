@@ -12,26 +12,46 @@ const ERRORES_PG = {
   22007: [400, 'FECHA_INVALIDA', 'Una fecha u hora tiene un formato inválido.'],
   22008: [400, 'FECHA_INVALIDA', 'Una fecha u hora está fuera de rango.'],
   22003: [400, 'NUMERO_FUERA_DE_RANGO', 'Un número es demasiado grande.'],
+  // Errores lanzados a propósito por triggers, funciones y procedimientos (RAISE EXCEPTION):
+  // se muestra el mensaje que escribió la base de datos, porque ya está redactado para el usuario.
+  P0001: [409, 'REGLA_DE_NEGOCIO', null],
+  P0002: [404, 'NO_ENCONTRADO', null],
+  22023: [400, 'DATO_INVALIDO', null],
+};
+
+// Código propio para los errores que traen solo un status HTTP (por ejemplo, los de authenticate/authorize).
+const CODIGO_POR_STATUS = {
+  400: 'DATOS_INVALIDOS',
+  401: 'NO_AUTENTICADO',
+  403: 'SIN_PERMISO',
+  404: 'NO_ENCONTRADO',
+  409: 'CONFLICTO',
+  503: 'BD_NO_DISPONIBLE',
 };
 
 // Express reconoce un manejador de errores porque recibe 4 parámetros (aunque _next no se use).
 export function errorHandler(err, req, res, _next) {
   let status = err.status ?? err.statusCode ?? 500;
-  let code = typeof err.code === 'string' && !ERRORES_PG[err.code] ? err.code : 'ERROR_INTERNO';
+  let code = typeof err.code === 'string' && !ERRORES_PG[err.code]
+    ? err.code
+    : (CODIGO_POR_STATUS[status] ?? 'ERROR_INTERNO');
   let message = err.message;
   let detalles = err.detalles;
 
   // Error que viene de PostgreSQL (trae un código de 5 caracteres)
   const pg = ERRORES_PG[err.code];
   if (pg) {
-    [status, code, message] = pg;
+    [status, code] = pg;
+    message = pg[2] ?? err.message;
     // 23503 tiene dos casos: borrar algo que otros usan, o guardar un enlace a algo que no existe
     if (err.code === '23503') {
       message = /^update or delete/i.test(err.message)
         ? 'No se puede borrar o cambiar: hay otros registros que dependen de este.'
         : 'Uno de los datos apunta a un registro que no existe.';
     }
-    detalles = { restriccion: err.constraint, detalle: err.detail };
+    detalles = err.hint
+      ? { regla: err.hint }
+      : { restriccion: err.constraint, detalle: err.detail };
   }
 
   // JSON mal escrito en el cuerpo del pedido

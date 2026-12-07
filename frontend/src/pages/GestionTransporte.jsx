@@ -7,6 +7,7 @@ import { ProtectedRoute, StatusFeedback } from '../components/auth/ProtectedRout
 import { CampoTexto, CampoSelect, CampoCasillas, ErroresFormulario } from '../components/form/Campos';
 import { useApi } from '../hooks/useApi';
 import { dominios, viasApi } from '../api/transporte';
+import { useAuth } from '../context/AuthContext';
 import '../styles/views.css';
 
 const VIA_VACIA = {
@@ -25,7 +26,7 @@ function FormularioVia({ inicial, onGuardado, onCancelar }) {
     e.preventDefault();
     // Validación rápida en el navegador; la definitiva la hace el backend
     if (f.modos_de_recorrido.length === 0) {
-      setError({ message: 'Revisa los datos de la vía.', detalles: ['Elige al menos un modo de recorrido (RD5).'] });
+      setError({ message: 'Revisa los datos de la vía.', detalles: ['Elige al menos un modo de recorrido.'] });
       return;
     }
     setGuardando(true);
@@ -61,7 +62,7 @@ function FormularioVia({ inicial, onGuardado, onCancelar }) {
           onChange={cambiar} opciones={dominios.transitabilidad} required />
       </div>
       <CampoCasillas label="Modos de recorrido permitidos" name="modos_de_recorrido" value={f.modos_de_recorrido}
-        onChange={cambiar} opciones={dominios.modos} required ayuda="Al menos uno (RD5)" />
+        onChange={cambiar} opciones={dominios.modos} required ayuda="Elige al menos uno" />
       <div style={{ display: 'flex', gap: '.6rem' }}>
         <button type="submit" className="btn btn--forest" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
         <button type="button" className="btn btn--outline" onClick={onCancelar}>Cancelar</button>
@@ -73,6 +74,9 @@ function FormularioVia({ inicial, onGuardado, onCancelar }) {
 function GestionVias() {
   const { data, cargando, error, recargar } = useApi('/vias');
   const [editando, setEditando] = useState(null); // null = cerrado, {} = nueva, {via} = edición
+  // La institución solo cambia la transitabilidad; crear, editar y eliminar vías es del administrador.
+  const { user } = useAuth();
+  const esAdmin = user?.rol === 'administrador';
   const [aviso, setAviso] = useState(null);
 
   const ejecutar = async (accion, exito) => {
@@ -82,7 +86,7 @@ function GestionVias() {
       setAviso({ type: 'success', title: exito });
       recargar();
     } catch (err) {
-      // Ej.: 409 RT2 al cerrar una vía con trasbordos, o 409 al borrar una vía con incidencias
+      // Ej.: 409 al cerrar una vía con trasbordos, o 409 al borrar una vía con incidencias
       setAviso({ type: 'error', title: err.message });
     }
   };
@@ -96,7 +100,7 @@ function GestionVias() {
           onGuardado={(v) => { setEditando(null); setAviso({ type: 'success', title: `Vía «${v.nombre_via}» guardada.` }); recargar(); }}
           onCancelar={() => setEditando(null)}
         />
-      ) : (
+      ) : esAdmin && (
         <button type="button" className="btn btn--forest" style={{ marginBottom: '1rem' }} onClick={() => setEditando({})}>
           <span className="icon">add</span>Nueva vía
         </button>
@@ -112,13 +116,13 @@ function GestionVias() {
           columns={[
             { key: 'nombre_via', label: 'Vía' },
             { key: 'tipo_de_infraestructura', label: 'Tipo' },
-            { key: 'estado_transitabilidad', label: 'Transitabilidad (RF-31)', sortable: false, render: (v) => (
+            { key: 'estado_transitabilidad', label: 'Transitabilidad', sortable: false, render: (v) => (
               <select className="select-pill" value={v.estado_transitabilidad} aria-label={`Transitabilidad de ${v.nombre_via}`}
                 onChange={(e) => ejecutar(() => viasApi.cambiarTransitabilidad(v.id_via, e.target.value), 'Transitabilidad actualizada.')}>
                 {dominios.transitabilidad.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             ) },
-            { key: 'acciones', label: 'Acciones', sortable: false, searchable: false, render: (v) => (
+            esAdmin && { key: 'acciones', label: 'Acciones', sortable: false, searchable: false, render: (v) => (
               <div style={{ display: 'flex', gap: '.4rem' }}>
                 <button type="button" className="btn btn--outline btn--sm" onClick={() => setEditando(v)}>Editar</button>
                 <button type="button" className="btn btn--outline btn--sm"
@@ -127,7 +131,7 @@ function GestionVias() {
                 </button>
               </div>
             ) },
-          ]}
+          ].filter(Boolean)}
         />
       )}
     </>

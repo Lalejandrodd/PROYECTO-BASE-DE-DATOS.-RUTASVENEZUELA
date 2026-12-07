@@ -1,25 +1,16 @@
 // backend/src/controllers/vias.controller.js | Autor: Lilian | Equipo 9 - RutasVenezuela
 // CRUD de VIA (R14), sus modos de recorrido (R15) y sus conexiones (R16). RF-28 a RF-34.
+// Las reglas RD5 y RT2 las hace cumplir la base de datos con triggers; aquí solo se validan
+// los datos del formulario para dar mensajes claros antes de llegar a la base.
 import { query, withTransaction } from '../config/db.js';
-import { ok, created, noContent, badRequest, notFoundError, conflict } from '../utils/http.js';
+import { ok, created, noContent, badRequest, notFoundError } from '../utils/http.js';
 import {
   TIPOS_INFRAESTRUCTURA, ESTADOS_TRANSITABILIDAD, MODOS_RECORRIDO, texto, unoDe,
 } from '../utils/dominios.js';
 
-// Una vía con sus modos, sus conexiones y cuántas paradas tiene.
-const SELECT_VIA = `
-  SELECT v.id_via, v.nombre_via, v.tipo_de_infraestructura, v.condiciones_de_terreno,
-         v.tridimensionalidad, v.estado_transitabilidad,
-         COALESCE((SELECT json_agg(m.modos_de_recorrido ORDER BY m.modos_de_recorrido)
-                     FROM via_modos_de_recorrido m WHERE m.id_via = v.id_via), '[]') AS modos_de_recorrido,
-         COALESCE((SELECT json_agg(json_build_object('id_via', s.id_via, 'nombre_via', s.nombre_via) ORDER BY s.nombre_via)
-                     FROM conecta c JOIN via s ON s.id_via = c.id_via_siguiente
-                    WHERE c.id_via_anterior = v.id_via), '[]') AS vias_siguientes,
-         COALESCE((SELECT json_agg(json_build_object('id_via', a.id_via, 'nombre_via', a.nombre_via) ORDER BY a.nombre_via)
-                     FROM conecta c JOIN via a ON a.id_via = c.id_via_anterior
-                    WHERE c.id_via_siguiente = v.id_via), '[]') AS vias_anteriores,
-         (SELECT COUNT(*)::int FROM se_ubica_en su WHERE su.id_via = v.id_via) AS total_paradas
-    FROM via v`;
+// La vista v_vias_publico (14_triggers_views_lilian.sql) arma cada vía con sus modos,
+// sus conexiones y cuántas paradas tiene.
+const SELECT_VIA = 'SELECT * FROM v_vias_publico v';
 
 const leerId = (valor) => {
   const id = Number(valor);
@@ -37,30 +28,11 @@ function validarVia(b) {
   unoDe(errores, b.estado_transitabilidad, 'estado_transitabilidad', ESTADOS_TRANSITABILIDAD); // RD5b
   // RD5: toda vía permite al menos un modo de recorrido, y cada modo es de la lista
   if (!Array.isArray(b.modos_de_recorrido) || b.modos_de_recorrido.length === 0) {
-    errores.push('modos_de_recorrido debe tener al menos un modo (RD5).');
+    errores.push('Elige al menos un modo de recorrido.');
   } else {
     b.modos_de_recorrido.forEach((m) => unoDe(errores, m, `El modo "${m}"`, MODOS_RECORRIDO));
   }
   return errores;
-}
-
-// RT2: si la vía pasa a "cierre total", ninguna parada de transbordo puede estar ubicada en ella.
-async function verificarRT2(db, idVia, nuevoEstado) {
-  if (nuevoEstado !== 'cierre total') return;
-  const { rows } = await db.query(`
-    SELECT DISTINCT t.codigo_oficial, p.nombre_parada, r.nombre_ruta, t.orden_trasbordo
-      FROM se_ubica_en s
-      JOIN transborda_en t    ON t.codigo_oficial = s.codigo_oficial
-      JOIN parada_trasbordo p ON p.codigo_oficial = s.codigo_oficial
-      JOIN ruta r ON (r.id_estado, r.id_municipio, r.id_ruta) = (t.id_estado, t.id_municipio, t.id_ruta)
-     WHERE s.id_via = $1`, [idVia]);
-  if (rows.length > 0) {
-    throw conflict(
-      'No se puede cerrar totalmente la vía: hay paradas de transbordo ubicadas en ella (RT2). '
-      + 'Primero quita esas paradas de las rutas o cámbialas de vía.',
-      { trasbordos_afectados: rows },
-    );
-  }
 }
 
 async function guardarModos(client, idVia, modos) {
@@ -126,7 +98,6 @@ export async function actualizarVia(req, res) {
   if (errores.length) throw badRequest('Revisa los datos de la vía.', errores);
 
   await withTransaction(async (client) => {
-    await verificarRT2(client, id, b.estado_transitabilidad);
     const { rowCount } = await client.query(`
       UPDATE via SET nombre_via = $2, tipo_de_infraestructura = $3, condiciones_de_terreno = $4,
                      tridimensionalidad = $5, estado_transitabilidad = $6
@@ -142,6 +113,8 @@ export async function actualizarVia(req, res) {
 }
 
 // PATCH /api/vias/:id/transitabilidad  { estado_transitabilidad }   (RF-31: administrador o institución)
+// Lo hace el procedimiento almacenado sp_lilian_cambiar_transitabilidad; si la vía tiene paradas de
+// trasbordo y se intenta cerrar totalmente, el trigger de RT2 lo impide y errorHandler responde 409.
 export async function cambiarTransitabilidad(req, res) {
   const id = leerId(req.params.id);
   const { estado_transitabilidad: estado } = req.body;
@@ -149,12 +122,7 @@ export async function cambiarTransitabilidad(req, res) {
   unoDe(errores, estado, 'estado_transitabilidad', ESTADOS_TRANSITABILIDAD);
   if (errores.length) throw badRequest('Estado de transitabilidad inválido.', errores);
 
-  await withTransaction(async (client) => {
-    await verificarRT2(client, id, estado);
-    const { rowCount } = await client.query(
-      'UPDATE via SET estado_transitabilidad = $2 WHERE id_via = $1', [id, estado]);
-    if (rowCount === 0) throw notFoundError('Vía no encontrada.');
-  });
+  await query('CALL sp_lilian_cambiar_transitabilidad($1, $2)', [id, estado]);
 
   const { rows } = await query(`${SELECT_VIA} WHERE v.id_via = $1`, [id]);
   ok(res, rows[0]);
@@ -162,6 +130,7 @@ export async function cambiarTransitabilidad(req, res) {
 
 // DELETE /api/vias/:id   (RF-32)
 // Si una incidencia apunta a la vía, PostgreSQL lo impide y errorHandler responde 409.
+// Si alguna parada quedaría sin vías, el trigger de participación total también lo impide.
 export async function eliminarVia(req, res) {
   const id = leerId(req.params.id);
   const { rowCount } = await query('DELETE FROM via WHERE id_via = $1', [id]);
@@ -173,7 +142,7 @@ export async function eliminarVia(req, res) {
 export async function conectarVias(req, res) {
   const anterior = leerId(req.params.id);
   const siguiente = leerId(req.body.id_via_siguiente);
-  if (anterior === siguiente) throw badRequest('Una vía no puede conectarse consigo misma (RT1).');
+  if (anterior === siguiente) throw badRequest('Una vía no puede conectarse consigo misma.');
   await query('INSERT INTO conecta (id_via_anterior, id_via_siguiente) VALUES ($1, $2)', [anterior, siguiente]);
   created(res, { id_via_anterior: anterior, id_via_siguiente: siguiente });
 }

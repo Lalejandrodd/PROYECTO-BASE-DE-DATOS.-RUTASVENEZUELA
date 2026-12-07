@@ -4,6 +4,7 @@ import Layout from '../components/layout/Layout';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import { api } from '../api/client';
 import { useApi } from '../hooks/useApi';
+import { useAuth } from '../context/AuthContext';
 import '../styles/views.css';
 import bannerRutas from '../assets/bg-casco-historico.jpg';
 
@@ -14,6 +15,7 @@ const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 
 export default function RutaNueva() {
   const navigate = useNavigate();
+  const { token } = useAuth();
   const { data: estadosData, cargando: c1 } = useApi('/territorio/estados');
   const { data: municipiosData, cargando: c2 } = useApi('/territorio/municipios');
   const { data: hitosData, cargando: c3 } = useApi('/hitos');
@@ -111,7 +113,7 @@ export default function RutaNueva() {
 
     try {
       setEnviando(true);
-      const res = await api('/rutas', { method: 'POST', body });
+      const res = await api('/rutas', { method: 'POST', body, token });
       setGuardada(res);
       setTimeout(() => navigate('/rutas'), 1200);
     } catch (err) {

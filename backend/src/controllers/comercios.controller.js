@@ -1,22 +1,12 @@
 // backend/src/controllers/comercios.controller.js | Autor: Lilian | Equipo 9 - RutasVenezuela
 // CRUD de COMERCIO_ALIADO (R23). Reglas: RU1 (razón social única), RD11 (aforo > 0), RD12 (apertura < cierre).
 import { query } from '../config/db.js';
-import { ok, created, noContent, badRequest, notFoundError } from '../utils/http.js';
+import { ok, created, noContent, badRequest, notFoundError, AppError } from '../utils/http.js';
 import { texto, numero, hora } from '../utils/dominios.js';
 
-// En listados públicos la cuenta bancaria se muestra enmascarada (solo los 4 últimos dígitos).
-const SELECT_COMERCIO = `
-  SELECT c.rif_comercio_aliado, c.razon_social, c.categoria_comercio_aliado, c.aforo,
-         c.nro_permiso_sanitario,
-         to_char(c.hora_apertura_comercio_aliado, 'HH24:MI') AS hora_apertura_comercio_aliado,
-         to_char(c.hora_cierre_comercio_aliado, 'HH24:MI')   AS hora_cierre_comercio_aliado,
-         '****' || right(c.cuenta_bancaria, 4) AS cuenta_bancaria_enmascarada,
-         (SELECT COUNT(*)::int FROM experiencia_promocional ex
-           WHERE ex.rif_comercio_aliado = c.rif_comercio_aliado) AS total_experiencias,
-         (SELECT COUNT(*)::int FROM experiencia_promocional ex
-           WHERE ex.rif_comercio_aliado = c.rif_comercio_aliado
-             AND CURRENT_DATE BETWEEN ex.fecha_activacion AND ex.fecha_vencimiento) AS experiencias_vigentes
-    FROM comercio_aliado c`;
+// La cuenta bancaria nunca sale completa: se lee de la vista de seguridad v_comercios_publico
+// (14_triggers_views_lilian.sql), que solo muestra los 4 últimos dígitos.
+const SELECT_COMERCIO = 'SELECT * FROM v_comercios_publico c';
 
 const leerRif = (rif) => String(rif ?? '').trim().toUpperCase();
 
@@ -30,10 +20,17 @@ function validarComercio(b, { esNuevo }) {
   hora(errores, b.hora_apertura_comercio_aliado, 'hora_apertura_comercio_aliado');
   hora(errores, b.hora_cierre_comercio_aliado, 'hora_cierre_comercio_aliado');
   if (b.hora_apertura_comercio_aliado >= b.hora_cierre_comercio_aliado) {
-    errores.push('La hora de apertura debe ser anterior a la de cierre (RD12).');
+    errores.push('La hora de apertura debe ser anterior a la de cierre.');
   }
   texto(errores, b.cuenta_bancaria, 'cuenta_bancaria', 20);
   return errores;
+}
+
+// Un comercio aliado solo puede modificar sus propios datos; el administrador, los de cualquiera.
+function verificarDueno(user, rif) {
+  if (user?.rol === 'comercio_aliado' && user.rif_comercio_aliado !== rif) {
+    throw new AppError(403, 'Solo puedes modificar los datos de tu propio comercio.', { code: 'SIN_PERMISO' });
+  }
 }
 
 async function buscarComercio(rif) {
@@ -81,6 +78,7 @@ export async function crearComercio(req, res) {
 // PUT /api/comercios/:rif   (el RIF no se cambia: es el identificador)
 export async function actualizarComercio(req, res) {
   const rif = leerRif(req.params.rif);
+  verificarDueno(req.user, rif);
   const b = req.body;
   const errores = validarComercio(b, { esNuevo: false });
   if (errores.length) throw badRequest('Revisa los datos del comercio.', errores);
