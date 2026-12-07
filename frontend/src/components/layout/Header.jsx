@@ -13,10 +13,10 @@ export const REPORTES_SUBMENU = [
     roles: ['invitado', 'visitante', 'guia', 'comercio_aliado', 'institucion', 'administrador'],
   },
   {
-    to: '/mis-reportes',
+    to: '/mis-reportes?grupo=RC',
     label: 'Reportes del Comercio',
     icon: 'storefront',
-    roles: ['comercio_aliado'],
+    roles: ['comercio_aliado', 'administrador'],
   },
   {
     to: '/reportes/gestion?grupo=RI',
@@ -25,15 +25,9 @@ export const REPORTES_SUBMENU = [
     roles: ['institucion', 'administrador'],
   },
   {
-    to: '/reportes?rol=guia',
+    to: '/mis-reportes?grupo=RG',
     label: 'Reportes del Guía',
     icon: 'hiking',
-    roles: ['guia', 'administrador'],
-  },
-  {
-    to: '/mis-reportes',
-    label: 'Reportes Operativos (RG/RC)',
-    icon: 'assessment',
     roles: ['guia', 'administrador'],
   },
   {

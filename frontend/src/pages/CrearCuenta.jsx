@@ -8,6 +8,7 @@ import Layout from '../components/layout/Layout';
 import { authApi } from '../api/andresApi';
 import { useAuth } from '../context/AuthContext';
 import { StatusFeedback } from '../components/auth/ProtectedRoute';
+import logoPrincipal from '../assets/rv-logo-principal.svg';
 import '../styles/auth.css';
 
 const ACTORES_REGISTRO = [
@@ -61,52 +62,48 @@ export default function CrearCuenta() {
   const [successMsg, setSuccessMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // R27 VISITANTE (RF-01)
   const [visitanteForm, setVisitanteForm] = useState({
     tipo_doc_visitante: 'cédula',
     nro_doc_visitante: '',
     nombres_visitante: '',
     apellidos_visitante: '',
-    pais_de_origen: 'Venezuela',
-    idioma_nativo: 'español',
+    pais_de_origen: '',
+    idioma_nativo: '',
     grupo_sanguineo: 'O+',
-    telefono_visitante: '+58-412-',
-    accesibilidad_visitante: 'ninguna',
+    telefono_visitante: '',
+    accesibilidad_visitante: '',
     password: '',
     confirmPassword: '',
   });
 
-  // R28-R30 GUIA (RF-02)
   const [guiaForm, setGuiaForm] = useState({
     nro_rtn: '',
     licencia: '',
     acreditacion: '',
-    anos_de_trayectoria: 0,
-    tarifa_horaria: '15.00',
-    zona: 'Distrito Capital',
-    especialidades: ['historia colonial'],
-    idiomas: ['español'],
+    anos_de_trayectoria: '',
+    tarifa_horaria: '',
+    zona: '',
+    especialidades: [],
+    idiomas: [],
     nuevaEspecialidad: '',
     nuevoIdioma: '',
     password: '',
     confirmPassword: '',
   });
 
-  // R23 COMERCIO_ALIADO (RF-03)
   const [comercioForm, setComercioForm] = useState({
     rif_comercio_aliado: '',
     razon_social: '',
     categoria_comercio_aliado: 'restaurante',
-    aforo: 30,
+    aforo: '',
     nro_permiso_sanitario: '',
-    hora_apertura_comercio_aliado: '08:00',
-    hora_cierre_comercio_aliado: '18:00',
+    hora_apertura_comercio_aliado: '',
+    hora_cierre_comercio_aliado: '',
     cuenta_bancaria: '',
     password: '',
     confirmPassword: '',
   });
 
-  // R31 INSTITUCION (RF-04)
   const [institucionForm, setInstitucionForm] = useState({
     rif_institucion: '',
     denominacion_oficial: '',
@@ -387,10 +384,15 @@ export default function CrearCuenta() {
               </div>
             )}
 
-            {/* Pantalla 1: Selección de Actor idéntica al mockup inferior izquierdo */}
+            {/* Pantalla 1: Selección de Actor con logo y encabezado igual a Login */}
             {!actorActivo && (
               <>
-                <div className="auth-brand" style={{ textAlign: 'left', alignItems: 'flex-start' }}>
+                <div className="auth-brand">
+                  <img
+                    src={logoPrincipal}
+                    alt="RutasVenezuela"
+                    className="auth-brand__logo"
+                  />
                   <h1 id="register-heading" className="auth-brand__title">
                     Crear cuenta
                   </h1>
@@ -460,12 +462,12 @@ export default function CrearCuenta() {
             {actorActivo === 'visitante' && (
               <form onSubmit={handleSubmitVisitante} noValidate>
                 <h1 id="register-heading" style={{ fontSize: '1.5rem', marginBottom: '.9rem' }}>
-                  Registro de visitante (W02 · RF-01)
+                  Registro de visitante
                 </h1>
 
                 <div className="auth-row-2">
                   <div className="auth-input-group">
-                    <label>Tipo de documento * (RU6)</label>
+                    <label>Tipo de documento *</label>
                     <div className="auth-input-wrap">
                       <select
                         value={visitanteForm.tipo_doc_visitante}
@@ -483,7 +485,7 @@ export default function CrearCuenta() {
                   </div>
 
                   <div className="auth-input-group">
-                    <label>Número de documento * (RU7/RU8)</label>
+                    <label>Número de documento *</label>
                     <div className="auth-input-wrap">
                       <input
                         type="text"
@@ -514,7 +516,7 @@ export default function CrearCuenta() {
                             nombres_visitante: e.target.value,
                           })
                         }
-                        placeholder="Ej. Ana"
+                        placeholder="Ej. Nombre"
                         required
                       />
                     </div>
@@ -532,7 +534,7 @@ export default function CrearCuenta() {
                             apellidos_visitante: e.target.value,
                           })
                         }
-                        placeholder="Ej. Pérez"
+                        placeholder="Ej. Apellido"
                         required
                       />
                     </div>
@@ -552,6 +554,7 @@ export default function CrearCuenta() {
                             pais_de_origen: e.target.value,
                           })
                         }
+                        placeholder="Ej. País"
                         required
                       />
                     </div>
@@ -569,13 +572,14 @@ export default function CrearCuenta() {
                             idioma_nativo: e.target.value,
                           })
                         }
+                        placeholder="Ej. Español"
                         required
                       />
                     </div>
                   </div>
 
                   <div className="auth-input-group">
-                    <label>Grupo sanguíneo * (RD11)</label>
+                    <label>Grupo sanguíneo *</label>
                     <div className="auth-input-wrap">
                       <select
                         value={visitanteForm.grupo_sanguineo}
@@ -609,7 +613,7 @@ export default function CrearCuenta() {
                             telefono_visitante: e.target.value,
                           })
                         }
-                        placeholder="+58 412 000 0000"
+                        placeholder="Ej. +58 400 000 0000"
                         required
                       />
                     </div>
@@ -670,13 +674,7 @@ export default function CrearCuenta() {
                   </div>
                 </div>
 
-                <div className="auth-rule-note" style={{ marginBottom: '1rem' }}>
-                  <strong>Regla RU7 / RU8:</strong> El par (tipo de documento,
-                  número de documento) identifica al visitante. Si el tipo es
-                  cédula, el número solo admite dígitos y es mayor que cero.
-                </div>
-
-                <div style={{ display: 'flex', gap: '.75rem' }}>
+                <div style={{ display: 'flex', gap: '.75rem', marginTop: '1rem' }}>
                   <button
                     type="button"
                     className="btn btn--outline"
@@ -695,7 +693,7 @@ export default function CrearCuenta() {
             {actorActivo === 'guia' && (
               <form onSubmit={handleSubmitGuia} noValidate>
                 <h1 id="register-heading" style={{ fontSize: '1.5rem', marginBottom: '.9rem' }}>
-                  Solicitud de registro de guía (W03 · RF-02)
+                  Solicitud de registro de guía
                 </h1>
 
                 <div className="auth-row-3">
@@ -762,6 +760,7 @@ export default function CrearCuenta() {
                             anos_de_trayectoria: e.target.value,
                           })
                         }
+                        placeholder="Ej. 0"
                         required
                       />
                     </div>
@@ -781,6 +780,7 @@ export default function CrearCuenta() {
                             tarifa_horaria: e.target.value,
                           })
                         }
+                        placeholder="Ej. 0.00"
                         required
                       />
                     </div>
@@ -795,7 +795,7 @@ export default function CrearCuenta() {
                         onChange={(e) =>
                           setGuiaForm({ ...guiaForm, zona: e.target.value })
                         }
-                        placeholder="Ej. Distrito Capital"
+                        placeholder="Ej. Estado o región"
                         required
                       />
                     </div>
@@ -803,7 +803,7 @@ export default function CrearCuenta() {
                 </div>
 
                 <div className="auth-input-group">
-                  <label>Especialidades temáticas * (R29 — una o más)</label>
+                  <label>Especialidades temáticas * (una o más)</label>
                   <div className="chip-selector">
                     {ESPECIALIDADES_SUGERIDAS.map((esp) => (
                       <button
@@ -831,7 +831,7 @@ export default function CrearCuenta() {
                 </div>
 
                 <div className="auth-input-group">
-                  <label>Idiomas que domina * (R30 — uno o más)</label>
+                  <label>Idiomas que domina * (uno o más)</label>
                   <div className="chip-selector">
                     {IDIOMAS_SUGERIDOS.map((id) => (
                       <button
@@ -886,14 +886,7 @@ export default function CrearCuenta() {
                   </div>
                 </div>
 
-                <div className="auth-rule-note" style={{ marginBottom: '1rem' }}>
-                  <strong>Regla R28 / RD11:</strong> El par (número RTN, código
-                  de licencia) es clave candidata única. Años de trayectoria ≥ 0
-                  y tarifa horaria &gt; 0. La cuenta queda Pendiente hasta que el
-                  administrador la apruebe.
-                </div>
-
-                <div style={{ display: 'flex', gap: '.75rem' }}>
+                <div style={{ display: 'flex', gap: '.75rem', marginTop: '1rem' }}>
                   <button
                     type="button"
                     className="btn btn--outline"
@@ -912,12 +905,12 @@ export default function CrearCuenta() {
             {actorActivo === 'comercio_aliado' && (
               <form onSubmit={handleSubmitComercio} noValidate>
                 <h1 id="register-heading" style={{ fontSize: '1.5rem', marginBottom: '.9rem' }}>
-                  Solicitud de registro de comercio aliado (W04 · RF-03)
+                  Solicitud de registro de comercio aliado
                 </h1>
 
                 <div className="auth-row-2">
                   <div className="auth-input-group">
-                    <label>RIF jurídico * (PK)</label>
+                    <label>RIF jurídico *</label>
                     <div className="auth-input-wrap">
                       <input
                         type="text"
@@ -935,7 +928,7 @@ export default function CrearCuenta() {
                   </div>
 
                   <div className="auth-input-group">
-                    <label>Razón social * (Única · RU1)</label>
+                    <label>Razón social *</label>
                     <div className="auth-input-wrap">
                       <input
                         type="text"
@@ -946,7 +939,7 @@ export default function CrearCuenta() {
                             razon_social: e.target.value,
                           })
                         }
-                        placeholder="Ej. Posada El Mirador C.A."
+                        placeholder="Ej. Comercio Ejemplo C.A."
                         required
                       />
                     </div>
@@ -988,6 +981,7 @@ export default function CrearCuenta() {
                             aforo: e.target.value,
                           })
                         }
+                        placeholder="Ej. 10"
                         required
                       />
                     </div>
@@ -1014,7 +1008,7 @@ export default function CrearCuenta() {
 
                 <div className="auth-row-3">
                   <div className="auth-input-group">
-                    <label>Hora de apertura * (RD12)</label>
+                    <label>Hora de apertura *</label>
                     <div className="auth-input-wrap">
                       <input
                         type="time"
@@ -1031,7 +1025,7 @@ export default function CrearCuenta() {
                   </div>
 
                   <div className="auth-input-group">
-                    <label>Hora de cierre * (RD12)</label>
+                    <label>Hora de cierre *</label>
                     <div className="auth-input-wrap">
                       <input
                         type="time"
@@ -1103,13 +1097,7 @@ export default function CrearCuenta() {
                   </div>
                 </div>
 
-                <div className="auth-rule-note" style={{ marginBottom: '1rem' }}>
-                  <strong>Regla RU1 / RD11 / RD12:</strong> La razón social es
-                  única; aforo &gt; 0; hora de apertura anterior a la de cierre.
-                  La cuenta queda Pendiente hasta aprobación.
-                </div>
-
-                <div style={{ display: 'flex', gap: '.75rem' }}>
+                <div style={{ display: 'flex', gap: '.75rem', marginTop: '1rem' }}>
                   <button
                     type="button"
                     className="btn btn--outline"
@@ -1128,12 +1116,12 @@ export default function CrearCuenta() {
             {actorActivo === 'institucion' && (
               <form onSubmit={handleSubmitInstitucion} noValidate>
                 <h1 id="register-heading" style={{ fontSize: '1.5rem', marginBottom: '.9rem' }}>
-                  Registrar institución patrimonial (W07 · RF-04)
+                  Registrar institución patrimonial
                 </h1>
 
                 <div className="auth-row-2">
                   <div className="auth-input-group">
-                    <label>RIF institucional * (PK)</label>
+                    <label>RIF institucional *</label>
                     <div className="auth-input-wrap">
                       <input
                         type="text"
@@ -1151,7 +1139,7 @@ export default function CrearCuenta() {
                   </div>
 
                   <div className="auth-input-group">
-                    <label>Nivel territorial de competencia * (RD11)</label>
+                    <label>Nivel territorial de competencia *</label>
                     <div className="auth-input-wrap">
                       <select
                         value={institucionForm.nivel_de_competencia}
@@ -1171,7 +1159,7 @@ export default function CrearCuenta() {
                 </div>
 
                 <div className="auth-input-group">
-                  <label>Denominación oficial * (Única · RU2)</label>
+                  <label>Denominación oficial *</label>
                   <div className="auth-input-wrap">
                     <input
                       type="text"
@@ -1243,13 +1231,7 @@ export default function CrearCuenta() {
                   </div>
                 </div>
 
-                <div className="auth-rule-note" style={{ marginBottom: '1rem' }}>
-                  <strong>Regla RU2 / RD11:</strong> La denominación oficial es
-                  única; el nivel de competencia admite únicamente
-                  «nacional», «estadal» o «municipal».
-                </div>
-
-                <div style={{ display: 'flex', gap: '.75rem' }}>
+                <div style={{ display: 'flex', gap: '.75rem', marginTop: '1rem' }}>
                   <button
                     type="button"
                     className="btn btn--outline"

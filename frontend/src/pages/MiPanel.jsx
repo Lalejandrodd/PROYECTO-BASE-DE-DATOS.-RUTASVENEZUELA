@@ -591,7 +591,7 @@ function SeguridadAdminTab({ token }) {
             onClick={handleSincronizarCursor}
           >
             <span className="icon">sync</span>
-            {syncing ? 'Ejecutando cursor...' : 'Sincronizar vigencias con Cursor PL/pgSQL'}
+            {syncing ? 'Sincronizando...' : 'Sincronizar vigencias'}
           </button>
           <button
             type="button"
@@ -606,7 +606,7 @@ function SeguridadAdminTab({ token }) {
       {feedback && (
         <StatusFeedback
           type={feedback.type}
-          title={feedback.type === 'success' ? 'Operación verificada en PostgreSQL' : 'Error'}
+          title={feedback.type === 'success' ? 'Operación completada' : 'Error'}
           message={feedback.msg}
         />
       )}
@@ -904,7 +904,7 @@ export default function MiPanel({ initialTab = 'resumen' }) {
               className={`tab-btn${tab === 'pasaporte' ? ' is-active' : ''}`}
               onClick={() => setTab('pasaporte')}
             >
-              Pasaporte turístico (RV-09)
+              Pasaporte turístico
             </button>
             <button
               type="button"
@@ -913,7 +913,7 @@ export default function MiPanel({ initialTab = 'resumen' }) {
               className={`tab-btn${tab === 'perfil' ? ' is-active' : ''}`}
               onClick={() => setTab('perfil')}
             >
-              Mi perfil (W05)
+              Mi perfil
             </button>
             {user?.rol === 'administrador' && (
               <button
@@ -923,7 +923,7 @@ export default function MiPanel({ initialTab = 'resumen' }) {
                 className={`tab-btn${tab === 'seguridad' ? ' is-active' : ''}`}
                 onClick={() => setTab('seguridad')}
               >
-                Seguridad y Auditoría BD
+                Seguridad y auditoría
               </button>
             )}
           </div>

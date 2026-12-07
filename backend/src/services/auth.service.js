@@ -660,15 +660,15 @@ const SECURITY_VIEWS = [
   },
   {
     nombre: 'v_andres_visitantes_publico',
-    descripcion: 'Directorio de visitantes con documento enmascarado y sin PII médica/teléfono',
+    descripcion: 'Directorio de visitantes con documento enmascarado y sin datos médicos ni teléfono',
   },
   {
     nombre: 'v_andres_credenciales_validador',
-    descripcion: 'Credenciales para validación en taquilla/guía sin monto abonado',
+    descripcion: 'Credenciales para validación en taquilla o por guía sin monto abonado',
   },
   {
     nombre: 'v_andres_audit_trail_admin',
-    descripcion: 'Audit Trail administrativo que une bitácora y cuentas (sin clave_cifrada)',
+    descripcion: 'Bitácora administrativa de acciones y cuentas (sin contraseñas)',
   },
 ];
 

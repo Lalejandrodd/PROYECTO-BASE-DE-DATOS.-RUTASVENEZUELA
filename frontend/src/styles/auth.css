@@ -97,15 +97,21 @@
 }
 
 .auth-brand__title {
+  font-family: var(--font);
+  font-weight: 700;
   font-size: clamp(1.75rem, 2.8vw, 2.15rem);
+  letter-spacing: -0.01em;
+  line-height: 1.15;
   color: var(--c-ink);
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.35rem;
 }
 
 .auth-brand__sub {
   margin: 0;
+  font-family: var(--font);
   font-size: 0.96rem;
-  color: rgba(14, 20, 16, 0.68);
+  line-height: 1.5;
+  color: rgba(14, 20, 16, 0.72);
 }
 
 /* Selector de rol (W01: Visitante | Guía | Comercio aliado | Institución | Administrador) */
@@ -299,6 +305,7 @@
   border-radius: 16px;
   background: #fff;
   border: 1px solid rgba(233, 197, 159, 0.9);
+  font-family: var(--font);
   cursor: pointer;
   text-align: left;
   transition: transform 0.18s var(--ease), border-color 0.2s, box-shadow 0.2s;
@@ -328,14 +335,15 @@
 
 .actor-card-btn__title {
   display: block;
-  font: 700 1rem var(--font);
+  font: 700 1rem/1.3 var(--font);
   color: var(--c-ink);
+  margin-bottom: 0.15rem;
 }
 
 .actor-card-btn__desc {
   display: block;
-  font-size: 0.82rem;
-  color: rgba(14, 20, 16, 0.62);
+  font: 400 0.85rem/1.4 var(--font);
+  color: rgba(14, 20, 16, 0.66);
 }
 
 /* Chips seleccionables para multivaluados (GUIA_ESPECIALIDADES R29 y GUIA_IDIOMAS R30) */
