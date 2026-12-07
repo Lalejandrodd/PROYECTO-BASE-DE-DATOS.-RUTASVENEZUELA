@@ -1,7 +1,48 @@
 // backend/src/controllers/hitos.controller.js
 import { query, withTransaction } from '../config/db.js';
 import { asyncHandler, ok, created, notFoundError, idCompuesto, badRequest } from '../utils/http.js';
-import { enriquecerHitos, enriquecerHito, sincronizarImagenHito } from '../utils/imagenes.js';
+import { enriquecerHitos, enriquecerHito, sincronizarImagenHito, asegurarImagenesHitos } from '../utils/imagenes.js';
+
+const CATEGORIAS_VALIDAS_HITO = new Set([
+  'arquitectura colonial',
+  'arquitectura contemporánea',
+  'bulevar costero',
+  'casco histórico',
+  'edificio institucional',
+  'edificio religioso',
+  'fortificación',
+  'hacienda histórica',
+  'iglesia',
+  'mirador',
+  'monumento histórico',
+  'monumento religioso',
+  'museo',
+  'obra de arte urbano',
+  'parque cultural',
+  'parque recreacional',
+  'patrimonio colonial',
+  'patrimonio industrial',
+  'patrimonio natural',
+  'plaza',
+  'sitio natural',
+  'turismo gastronómico',
+]);
+
+function validarCategoriasHito(categorias, { requerida = true } = {}) {
+  if (categorias === undefined) {
+    if (requerida) throw badRequest('Debe seleccionar al menos una categoría válida (RH1).');
+    return undefined;
+  }
+  if (!Array.isArray(categorias) || categorias.length === 0) {
+    throw badRequest('Debe seleccionar al menos una categoría válida (RH1).');
+  }
+  const limpias = [...new Set(categorias.map((c) => String(c ?? '').trim().toLowerCase()))];
+  const invalidas = limpias.filter((c) => !CATEGORIAS_VALIDAS_HITO.has(c));
+  if (invalidas.length > 0) {
+    throw badRequest(`Categoría(s) no permitida(s): ${invalidas.join(', ')}.`);
+  }
+  return limpias;
+}
 
 export const getHitos = asyncHandler(async (req, res) => {
   const { id_estado, id_municipio, id_parroquia, estado_operativo, categoria } = req.query;
@@ -38,6 +79,7 @@ export const getHitos = asyncHandler(async (req, res) => {
               p.nombre_parroquia, m.nombre_municipio, e.nombre_estado
      ORDER BY e.nombre_estado, m.nombre_municipio, h.nombre_hito
   `, params);
+  await asegurarImagenesHitos(rows);
   ok(res, enriquecerHitos(rows));
 });
 
@@ -77,6 +119,7 @@ export const getHitoById = asyncHandler(async (req, res) => {
   `, [ie, im, ip, ih]);
 
   if (rows.length === 0) throw notFoundError('Hito no encontrado');
+  await asegurarImagenesHitos([rows[0]]);
   ok(res, enriquecerHito(rows[0]));
 });
 
@@ -92,6 +135,7 @@ export const createHito = asyncHandler(async (req, res) => {
   if (!id_estado || !id_municipio || !id_parroquia || !nombre_hito) {
     throw badRequest('Faltan campos obligatorios: id_estado, id_municipio, id_parroquia, nombre_hito.');
   }
+  const categoriasValidas = validarCategoriasHito(categorias, { requerida: true });
 
   const result = await withTransaction(async (client) => {
     const { rows: [hitoRow] } = await client.query(`
@@ -109,13 +153,11 @@ export const createHito = asyncHandler(async (req, res) => {
       es_libre_acceso === false ? horario_cierre_hito : null,
     ]);
 
-    if (Array.isArray(categorias)) {
-      for (const cat of categorias) {
-        await client.query(`
-          INSERT INTO hito_categoria (id_estado, id_municipio, id_parroquia, id_hito, categoria_hito)
-          VALUES ($1,$2,$3,$4,$5)
-        `, [hitoRow.id_estado, hitoRow.id_municipio, hitoRow.id_parroquia, hitoRow.id_hito, cat]);
-      }
+    for (const cat of categoriasValidas) {
+      await client.query(`
+        INSERT INTO hito_categoria (id_estado, id_municipio, id_parroquia, id_hito, categoria_hito)
+        VALUES ($1,$2,$3,$4,$5)
+      `, [hitoRow.id_estado, hitoRow.id_municipio, hitoRow.id_parroquia, hitoRow.id_hito, cat]);
     }
 
     return hitoRow;
@@ -135,6 +177,8 @@ export const updateHito = asyncHandler(async (req, res) => {
     hora_apertura_hito, horario_cierre_hito,
     categorias,
   } = req.body;
+
+  const categoriasValidas = validarCategoriasHito(categorias, { requerida: false });
 
   const updated = await withTransaction(async (client) => {
     const libre = es_libre_acceso;
@@ -164,12 +208,12 @@ export const updateHito = asyncHandler(async (req, res) => {
 
     if (!row) throw notFoundError('Hito no encontrado.');
 
-    if (Array.isArray(categorias) && categorias.length > 0) {
+    if (categoriasValidas) {
       await client.query(
         'DELETE FROM hito_categoria WHERE id_estado = $1 AND id_municipio = $2 AND id_parroquia = $3 AND id_hito = $4',
         [ie, im, ip, ih]
       );
-      for (const cat of categorias) {
+      for (const cat of categoriasValidas) {
         await client.query(
           'INSERT INTO hito_categoria (id_estado, id_municipio, id_parroquia, id_hito, categoria_hito) VALUES ($1,$2,$3,$4,$5)',
           [ie, im, ip, ih, cat]

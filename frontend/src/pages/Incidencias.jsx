@@ -17,6 +17,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import '../styles/views.css';
 import '../styles/andres-modules.css';
+import bannerAvila from '../assets/bg-avila.jpg';
 
 const ESTADO_BADGE = {
   preliminar: 'badge--warn',
@@ -495,9 +496,13 @@ export default function Incidencias({ initialTab = 'reportar' }) {
   };
 
   return (
-    <Layout>
-      <div className="wrap">
-        <section className="page-banner" aria-labelledby="inc-heading">
+    <Layout flush>
+      <section
+        className="page-banner page-banner--full"
+        style={{ '--banner-img': `url(${bannerAvila})` }}
+        aria-labelledby="inc-heading"
+      >
+        <div className="page-banner__inner wrap">
           <div className="page-banner__content">
             <h1 id="inc-heading" className="page-banner__title">
               Incidencias y alertas en ruta
@@ -506,15 +511,10 @@ export default function Incidencias({ initialTab = 'reportar' }) {
               Ayúdanos a mantener nuestras rutas seguras · Ciclo de vida verificado en PostgreSQL (R33 · RI1–RI7)
             </p>
           </div>
-          <svg className="page-banner__wave" viewBox="0 0 360 110" fill="none" aria-hidden="true">
-            <path
-              d="M10 85 C 75 15, 145 15, 200 75 C 250 120, 300 40, 355 55"
-              stroke="#E9C59F"
-              strokeWidth="10"
-              strokeLinecap="round"
-            />
-          </svg>
-        </section>
+        </div>
+      </section>
+
+      <div className="wrap">
 
         <div className="tabs-bar" role="tablist">
           <button

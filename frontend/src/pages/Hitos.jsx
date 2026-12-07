@@ -228,6 +228,7 @@ function BuscadorHitos({ texto, setTexto, resultados, onElegir }) {
 export default function Hitos() {
   const { user, token } = useAuth();
   const esAdmin = user?.rol === 'administrador';
+  const puedeEditarHito = ['administrador', 'institucion'].includes(user?.rol);
   const { data: hitosData, cargando: c1, recargar: recargarHitos } = useApi('/hitos');
   const { data: estadosData, cargando: c2 } = useApi('/territorio/estados');
   const { data: municipiosData } = useApi('/territorio/municipios');
@@ -397,6 +398,93 @@ export default function Hitos() {
       setErrorCrear(err.message || 'No se pudo registrar el hito.');
     } finally {
       setGuardandoHito(false);
+    }
+  };
+
+  // Estados para Editar (admin / institucion) y Eliminar (admin)
+  const [hitoEditando, setHitoEditando] = useState(null);
+  const [editForm, setEditForm] = useState(null);
+  const [guardandoEdit, setGuardandoEdit] = useState(false);
+  const [errorEdit, setErrorEdit] = useState('');
+
+  const [hitoEliminando, setHitoEliminando] = useState(null);
+  const [eliminando, setEliminando] = useState(false);
+  const [errorEliminar, setErrorEliminar] = useState('');
+
+  const abrirEditarHito = (h) => {
+    setErrorEdit('');
+    setHitoEditando(h);
+    setEditForm({
+      nombre_hito: h.nombre_hito ?? '',
+      latitud_hito: String(h.latitud_hito ?? ''),
+      longitud_hito: String(h.longitud_hito ?? ''),
+      elevacion_hito: String(h.elevacion_hito ?? '0'),
+      estado_operativo_hito: h.estado_operativo_hito ?? 'disponible',
+      es_libre_acceso: Boolean(h.es_libre_acceso),
+      hora_apertura_hito: h.hora_apertura_hito ? String(h.hora_apertura_hito).slice(0, 5) : '09:00',
+      horario_cierre_hito: h.horario_cierre_hito ? String(h.horario_cierre_hito).slice(0, 5) : '17:00',
+      categorias: Array.isArray(h.categorias) && h.categorias.length ? [...h.categorias] : ['monumento histórico'],
+    });
+  };
+
+  const guardarEdicionHito = async (e) => {
+    e.preventDefault();
+    if (!hitoEditando || !editForm) return;
+    setErrorEdit('');
+    if (!editForm.nombre_hito.trim()) return setErrorEdit('El nombre del hito es obligatorio.');
+    if (editForm.categorias.length === 0) return setErrorEdit('Selecciona al menos una categoría (RH1).');
+    if (!editForm.es_libre_acceso && (!editForm.hora_apertura_hito || !editForm.horario_cierre_hito || editForm.hora_apertura_hito >= editForm.horario_cierre_hito)) {
+      return setErrorEdit('La hora de apertura debe ser menor que la de cierre (RH2/RD12).');
+    }
+    const id = `${hitoEditando.id_estado}-${hitoEditando.id_municipio}-${hitoEditando.id_parroquia}-${hitoEditando.id_hito}`;
+    setGuardandoEdit(true);
+    try {
+      const actualizado = await api(`/hitos/${id}`, {
+        method: 'PUT',
+        token,
+        body: {
+          nombre_hito: editForm.nombre_hito.trim(),
+          latitud_hito: Number(editForm.latitud_hito),
+          longitud_hito: Number(editForm.longitud_hito),
+          elevacion_hito: Number(editForm.elevacion_hito || 0),
+          estado_operativo_hito: editForm.estado_operativo_hito,
+          es_libre_acceso: editForm.es_libre_acceso,
+          hora_apertura_hito: editForm.es_libre_acceso ? null : editForm.hora_apertura_hito,
+          horario_cierre_hito: editForm.es_libre_acceso ? null : editForm.horario_cierre_hito,
+          categorias: editForm.categorias,
+        },
+      });
+      await recargarHitos();
+      if (hitoActivo && hitoActivo.id_hito === hitoEditando.id_hito) {
+        setHitoActivo({ ...hitoActivo, ...actualizado, categorias: editForm.categorias });
+      }
+      setExitoCrear(`Hito "${editForm.nombre_hito.trim()}" actualizado correctamente.`);
+      setHitoEditando(null);
+      setEditForm(null);
+    } catch (err) {
+      setErrorEdit(err.message || 'No se pudo actualizar el hito.');
+    } finally {
+      setGuardandoEdit(false);
+    }
+  };
+
+  const confirmarEliminarHito = async () => {
+    if (!hitoEliminando) return;
+    setErrorEliminar('');
+    const id = `${hitoEliminando.id_estado}-${hitoEliminando.id_municipio}-${hitoEliminando.id_parroquia}-${hitoEliminando.id_hito}`;
+    setEliminando(true);
+    try {
+      await api(`/hitos/${id}`, { method: 'DELETE', token });
+      await recargarHitos();
+      if (hitoActivo && hitoActivo.id_hito === hitoEliminando.id_hito) {
+        setHitoActivo(null);
+      }
+      setExitoCrear(`Hito "${hitoEliminando.nombre_hito}" eliminado de PostgreSQL.`);
+      setHitoEliminando(null);
+    } catch (err) {
+      setErrorEliminar(err.message || 'No se pudo eliminar el hito (verifica restricciones en BD).');
+    } finally {
+      setEliminando(false);
     }
   };
 
@@ -815,13 +903,33 @@ export default function Hitos() {
                   {hitoActivo.nombre_parroquia} · {hitoActivo.nombre_municipio} · {hitoActivo.nombre_estado}
                 </p>
               </div>
-              <button
-                type="button"
-                className="btn btn--outline"
-                onClick={() => setHitoActivo(null)}
-              >
-                <span className="icon">close</span> Cerrar ficha
-              </button>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {puedeEditarHito && (
+                  <button
+                    type="button"
+                    className="btn btn--forest btn--sm"
+                    onClick={() => abrirEditarHito(hitoActivo)}
+                  >
+                    <span className="icon" style={{ fontSize: 18 }}>edit</span> Editar
+                  </button>
+                )}
+                {esAdmin && (
+                  <button
+                    type="button"
+                    className="btn btn--danger btn--sm"
+                    onClick={() => { setErrorEliminar(''); setHitoEliminando(hitoActivo); }}
+                  >
+                    <span className="icon" style={{ fontSize: 18 }}>delete</span> Eliminar
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn--outline btn--sm"
+                  onClick={() => setHitoActivo(null)}
+                >
+                  <span className="icon">close</span> Cerrar ficha
+                </button>
+              </div>
             </div>
 
             <div className="detail-panel__grid">
@@ -1157,21 +1265,212 @@ export default function Hitos() {
                 label: 'Acciones',
                 sortable: false,
                 render: (h) => (
-                  <button
-                    type="button"
-                    className="btn btn--outline"
-                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.82rem' }}
-                    onClick={() => {
-                      setHitoActivo(h);
-                      window.scrollTo({ top: 260, behavior: 'smooth' });
-                    }}
-                  >
-                    Ficha
-                  </button>
+                  <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn--outline"
+                      style={{ padding: '0.35rem 0.75rem', fontSize: '0.82rem' }}
+                      onClick={() => {
+                        setHitoActivo(h);
+                        window.scrollTo({ top: 260, behavior: 'smooth' });
+                      }}
+                    >
+                      Ficha
+                    </button>
+                    {puedeEditarHito && (
+                      <button
+                        type="button"
+                        className="btn btn--forest"
+                        style={{ padding: '0.35rem 0.65rem', fontSize: '0.82rem' }}
+                        onClick={() => abrirEditarHito(h)}
+                      >
+                        Editar
+                      </button>
+                    )}
+                    {esAdmin && (
+                      <button
+                        type="button"
+                        className="btn btn--danger"
+                        style={{ padding: '0.35rem 0.65rem', fontSize: '0.82rem' }}
+                        onClick={() => { setErrorEliminar(''); setHitoEliminando(h); }}
+                      >
+                        Eliminar
+                      </button>
+                    )}
+                  </div>
                 ),
               },
             ]}
           />
+        )}
+        {/* Modal Editar Hito (Administrador / Institución) */}
+        {puedeEditarHito && hitoEditando && editForm && (
+          <div className="rv-modal-backdrop" role="dialog" aria-modal="true" aria-label="Editar hito">
+            <div className="rv-modal">
+              <div className="rv-modal__head">
+                <h2 style={{ fontSize: '1.35rem', margin: 0 }}>Editar hito</h2>
+                <button type="button" className="btn btn--outline btn--sm" onClick={() => setHitoEditando(null)}>
+                  <span className="icon">close</span>
+                </button>
+              </div>
+              {errorEdit && <p style={{ color: '#b91c1c', fontWeight: 600 }}>{errorEdit}</p>}
+              <form onSubmit={guardarEdicionHito}>
+                <div className="form-grid">
+                  <div className="form-field">
+                    <label>Nombre del hito *</label>
+                    <input
+                      className="input-field"
+                      value={editForm.nombre_hito}
+                      onChange={(e) => setEditForm((p) => ({ ...p, nombre_hito: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Estado operativo</label>
+                    <select
+                      className="select-field"
+                      value={editForm.estado_operativo_hito}
+                      onChange={(e) => setEditForm((p) => ({ ...p, estado_operativo_hito: e.target.value }))}
+                    >
+                      <option value="disponible">Disponible</option>
+                      <option value="en restauración">En restauración</option>
+                      <option value="clausurado temporalmente">Clausurado temporalmente</option>
+                      <option value="cerrado permanentemente">Cerrado permanentemente</option>
+                    </select>
+                  </div>
+                  <div className="form-field">
+                    <label>Latitud *</label>
+                    <input
+                      type="number"
+                      step="0.000001"
+                      className="input-field"
+                      value={editForm.latitud_hito}
+                      onChange={(e) => setEditForm((p) => ({ ...p, latitud_hito: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Longitud *</label>
+                    <input
+                      type="number"
+                      step="0.000001"
+                      className="input-field"
+                      value={editForm.longitud_hito}
+                      onChange={(e) => setEditForm((p) => ({ ...p, longitud_hito: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Elevación (m)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      className="input-field"
+                      value={editForm.elevacion_hito}
+                      onChange={(e) => setEditForm((p) => ({ ...p, elevacion_hito: e.target.value }))}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ marginTop: '0.85rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
+                  <label className="filter-check">
+                    <input
+                      type="checkbox"
+                      checked={editForm.es_libre_acceso}
+                      onChange={(e) => setEditForm((p) => ({ ...p, es_libre_acceso: e.target.checked }))}
+                    />
+                    Libre acceso (RH2)
+                  </label>
+                  {!editForm.es_libre_acceso && (
+                    <>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}>
+                        Apertura:
+                        <input
+                          type="time"
+                          className="input-field"
+                          style={{ width: 'auto' }}
+                          value={editForm.hora_apertura_hito}
+                          onChange={(e) => setEditForm((p) => ({ ...p, hora_apertura_hito: e.target.value }))}
+                          required
+                        />
+                      </label>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}>
+                        Cierre:
+                        <input
+                          type="time"
+                          className="input-field"
+                          style={{ width: 'auto' }}
+                          value={editForm.horario_cierre_hito}
+                          onChange={(e) => setEditForm((p) => ({ ...p, horario_cierre_hito: e.target.value }))}
+                          required
+                        />
+                      </label>
+                    </>
+                  )}
+                </div>
+
+                <div style={{ marginTop: '0.85rem' }}>
+                  <small style={{ display: 'block', fontWeight: 700, marginBottom: '0.45rem' }}>Categorías (RH1) *</small>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+                    {categoriasReales.map((cat) => (
+                      <label key={cat} className="filter-check">
+                        <input
+                          type="checkbox"
+                          checked={editForm.categorias.includes(cat)}
+                          onChange={() =>
+                            setEditForm((p) => ({
+                              ...p,
+                              categorias: p.categorias.includes(cat)
+                                ? p.categorias.filter((c) => c !== cat)
+                                : [...p.categorias, cat],
+                            }))
+                          }
+                        />
+                        {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rv-modal__actions">
+                  <button type="button" className="btn btn--outline btn--sm" onClick={() => setHitoEditando(null)}>
+                    Cancelar
+                  </button>
+                  <button type="submit" className="btn btn--sm" disabled={guardandoEdit}>
+                    <span className="icon" style={{ fontSize: 18 }}>save</span>
+                    {guardandoEdit ? 'Guardando...' : 'Guardar cambios'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal Confirmar Eliminar Hito (Administrador) */}
+        {esAdmin && hitoEliminando && (
+          <div className="rv-modal-backdrop" role="dialog" aria-modal="true" aria-label="Eliminar hito">
+            <div className="rv-modal" style={{ maxWidth: '480px' }}>
+              <div className="rv-modal__head">
+                <h2 style={{ fontSize: '1.25rem', margin: 0 }}>Eliminar hito</h2>
+                <button type="button" className="btn btn--outline btn--sm" onClick={() => setHitoEliminando(null)}>
+                  <span className="icon">close</span>
+                </button>
+              </div>
+              <p style={{ margin: '0 0 0.75rem' }}>
+                ¿Seguro que deseas eliminar <strong>{hitoEliminando.nombre_hito}</strong> de PostgreSQL? Esta acción eliminará sus categorías y anclajes en cascada (y fallará si es el único hito de alguna ruta).
+              </p>
+              {errorEliminar && <p style={{ color: '#b91c1c', fontWeight: 600 }}>{errorEliminar}</p>}
+              <div className="rv-modal__actions">
+                <button type="button" className="btn btn--outline btn--sm" onClick={() => setHitoEliminando(null)}>
+                  Cancelar
+                </button>
+                <button type="button" className="btn btn--danger btn--sm" disabled={eliminando} onClick={confirmarEliminarHito}>
+                  <span className="icon" style={{ fontSize: 18 }}>delete</span>
+                  {eliminando ? 'Eliminando...' : 'Sí, eliminar'}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </Layout>

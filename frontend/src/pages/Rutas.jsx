@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import DataTable from '../components/common/DataTable';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import { useApi } from '../hooks/useApi';
+import { api } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import '../styles/views.css';
 import bannerHatillo from '../assets/bg-casco-historico.jpg';
 
 export default function Rutas() {
-  const { data: rutasData, cargando: c1 } = useApi('/rutas');
+  const { user, token } = useAuth();
+  const puedeCrearRuta = ['administrador', 'guia', 'visitante'].includes(user?.rol);
+  const puedeEditarRuta = ['administrador', 'guia', 'visitante'].includes(user?.rol);
+  const puedeEliminarRuta = ['administrador', 'visitante'].includes(user?.rol);
+  const { data: rutasData, cargando: c1, recargar: recargarRutas } = useApi('/rutas');
   const { data: estadosData, cargando: c2 } = useApi('/territorio/estados');
 
   const RUTAS_ALL = rutasData ?? [];
@@ -34,6 +40,199 @@ export default function Rutas() {
   // Ruta seleccionada para ver su ficha de detalle (Descripción, Itinerario, Hitos, Comentarios)
   const [rutaActiva, setRutaActiva] = useState(null);
   const [tabDetalle, setTabDetalle] = useState('descripcion');
+
+  const [rutaEditando, setRutaEditando] = useState(null);
+  const [editRutaForm, setEditRutaForm] = useState(null);
+  const [guardandoRuta, setGuardandoRuta] = useState(false);
+  const [errorEditRuta, setErrorEditRuta] = useState('');
+
+  const [rutaEliminando, setRutaEliminando] = useState(null);
+  const [eliminandoRuta, setEliminandoRuta] = useState(false);
+  const [errorEliminarRuta, setErrorEliminarRuta] = useState('');
+
+  const abrirEditarRuta = (r) => {
+    setErrorEditRuta('');
+    setRutaEditando(r);
+    setEditRutaForm({
+      nombre_ruta: r.nombre_ruta ?? '',
+      duracion_estimada: String(r.duracion_estimada ?? ''),
+      nivel_dificultad: r.nivel_dificultad ?? 'bajo',
+      mejor_horario_inicio: r.mejor_horario_inicio ? String(r.mejor_horario_inicio).slice(0, 5) : '09:00',
+      guia_curador: r.guia_curador ?? '',
+    });
+  };
+
+  const guardarEdicionRuta = async (e) => {
+    e.preventDefault();
+    if (!rutaEditando || !editRutaForm) return;
+    setErrorEditRuta('');
+    if (!editRutaForm.nombre_ruta.trim()) return setErrorEditRuta('El nombre de la ruta es obligatorio.');
+    if (!(Number(editRutaForm.duracion_estimada) > 0)) return setErrorEditRuta('La duración debe ser mayor que 0 (RD4).');
+    const id = `${rutaEditando.id_estado}-${rutaEditando.id_municipio}-${rutaEditando.id_ruta}`;
+    setGuardandoRuta(true);
+    try {
+      await api(`/rutas/${id}`, {
+        method: 'PUT',
+        token,
+        body: {
+          nombre_ruta: editRutaForm.nombre_ruta.trim(),
+          duracion_estimada: Number(editRutaForm.duracion_estimada),
+          nivel_dificultad: editRutaForm.nivel_dificultad,
+          mejor_horario_inicio: editRutaForm.mejor_horario_inicio,
+          ...(rutaEditando.tipo === 'Fija' ? { guia_curador: editRutaForm.guia_curador.trim() } : {}),
+        },
+      });
+      await recargarRutas();
+      if (rutaActiva && rutaActiva.id_ruta === rutaEditando.id_ruta) {
+        setRutaActiva((prev) =>
+          prev
+            ? {
+                ...prev,
+                nombre_ruta: editRutaForm.nombre_ruta.trim(),
+                duracion_estimada: Number(editRutaForm.duracion_estimada),
+                nivel_dificultad: editRutaForm.nivel_dificultad,
+                mejor_horario_inicio: editRutaForm.mejor_horario_inicio,
+                ...(rutaEditando.tipo === 'Fija' ? { guia_curador: editRutaForm.guia_curador.trim() } : {}),
+              }
+            : null
+        );
+      }
+      setRutaEditando(null);
+      setEditRutaForm(null);
+    } catch (err) {
+      setErrorEditRuta(err.message || 'No se pudo actualizar la ruta.');
+    } finally {
+      setGuardandoRuta(false);
+    }
+  };
+
+  const confirmarEliminarRuta = async () => {
+    if (!rutaEliminando) return;
+    setErrorEliminarRuta('');
+    const id = `${rutaEliminando.id_estado}-${rutaEliminando.id_municipio}-${rutaEliminando.id_ruta}`;
+    setEliminandoRuta(true);
+    try {
+      await api(`/rutas/${id}`, { method: 'DELETE', token });
+      await recargarRutas();
+      if (rutaActiva && rutaActiva.id_ruta === rutaEliminando.id_ruta) {
+        setRutaActiva(null);
+        if (rutaParam) setSearchParams({});
+      }
+      setRutaEliminando(null);
+    } catch (err) {
+      setErrorEliminarRuta(err.message || 'No se pudo eliminar la ruta.');
+    } finally {
+      setEliminandoRuta(false);
+    }
+  };
+
+  const modalesCrud = (
+    <>
+      {puedeEditarRuta && rutaEditando && editRutaForm && (
+        <div className="rv-modal-backdrop" role="dialog" aria-modal="true" aria-label="Editar ruta">
+          <div className="rv-modal">
+            <div className="rv-modal__head">
+              <h2 style={{ fontSize: '1.35rem', margin: 0 }}>Editar ruta</h2>
+              <button type="button" className="btn btn--outline btn--sm" onClick={() => setRutaEditando(null)}>
+                <span className="icon">close</span>
+              </button>
+            </div>
+            {errorEditRuta && <p style={{ color: '#b91c1c', fontWeight: 600 }}>{errorEditRuta}</p>}
+            <form onSubmit={guardarEdicionRuta}>
+              <div className="form-grid">
+                <div className="form-field">
+                  <label>Nombre de la ruta *</label>
+                  <input
+                    className="input-field"
+                    value={editRutaForm.nombre_ruta}
+                    onChange={(e) => setEditRutaForm((p) => ({ ...p, nombre_ruta: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Dificultad</label>
+                  <select
+                    className="select-field"
+                    value={editRutaForm.nivel_dificultad}
+                    onChange={(e) => setEditRutaForm((p) => ({ ...p, nivel_dificultad: e.target.value }))}
+                  >
+                    <option value="bajo">Bajo</option>
+                    <option value="medio">Medio</option>
+                    <option value="alto">Alto</option>
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label>Duración estimada (min) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    className="input-field"
+                    value={editRutaForm.duracion_estimada}
+                    onChange={(e) => setEditRutaForm((p) => ({ ...p, duracion_estimada: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Mejor horario de inicio</label>
+                  <input
+                    type="time"
+                    className="input-field"
+                    value={editRutaForm.mejor_horario_inicio}
+                    onChange={(e) => setEditRutaForm((p) => ({ ...p, mejor_horario_inicio: e.target.value }))}
+                  />
+                </div>
+                {rutaEditando.tipo === 'Fija' && (
+                  <div className="form-field">
+                    <label>Guía curador</label>
+                    <input
+                      className="input-field"
+                      value={editRutaForm.guia_curador}
+                      onChange={(e) => setEditRutaForm((p) => ({ ...p, guia_curador: e.target.value }))}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="rv-modal__actions">
+                <button type="button" className="btn btn--outline btn--sm" onClick={() => setRutaEditando(null)}>
+                  Cancelar
+                </button>
+                <button type="submit" className="btn btn--sm" disabled={guardandoRuta}>
+                  <span className="icon" style={{ fontSize: 18 }}>save</span>
+                  {guardandoRuta ? 'Guardando...' : 'Guardar cambios'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {puedeEliminarRuta && rutaEliminando && (
+        <div className="rv-modal-backdrop" role="dialog" aria-modal="true" aria-label="Eliminar ruta">
+          <div className="rv-modal" style={{ maxWidth: '480px' }}>
+            <div className="rv-modal__head">
+              <h2 style={{ fontSize: '1.25rem', margin: 0 }}>Eliminar ruta</h2>
+              <button type="button" className="btn btn--outline btn--sm" onClick={() => setRutaEliminando(null)}>
+                <span className="icon">close</span>
+              </button>
+            </div>
+            <p style={{ margin: '0 0 0.75rem' }}>
+              ¿Seguro que deseas eliminar la ruta <strong>{rutaEliminando.nombre_ruta}</strong>? Se eliminarán su subtipo y pasos de itinerario en cascada.
+            </p>
+            {errorEliminarRuta && <p style={{ color: '#b91c1c', fontWeight: 600 }}>{errorEliminarRuta}</p>}
+            <div className="rv-modal__actions">
+              <button type="button" className="btn btn--outline btn--sm" onClick={() => setRutaEliminando(null)}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn--danger btn--sm" disabled={eliminandoRuta} onClick={confirmarEliminarRuta}>
+                <span className="icon" style={{ fontSize: 18 }}>delete</span>
+                {eliminandoRuta ? 'Eliminando...' : 'Sí, eliminar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
 
   useEffect(() => {
     if (!rutaParam || RUTAS_ALL.length === 0) return;
@@ -146,7 +345,7 @@ export default function Rutas() {
       <Layout>
         <LoadingOverlay visible={c1 || c2} mensaje="Cargando rutas..." />
         <div className="wrap">
-          <div style={{ marginBottom: '1.2rem' }}>
+          <div style={{ marginBottom: '1.2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
             <button
               type="button"
               className="btn btn--outline btn--sm"
@@ -158,6 +357,26 @@ export default function Rutas() {
               <span className="icon">arrow_back</span> Volver al catálogo de
               rutas
             </button>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {puedeEditarRuta && (
+                <button
+                  type="button"
+                  className="btn btn--forest btn--sm"
+                  onClick={() => abrirEditarRuta(rutaActiva)}
+                >
+                  <span className="icon">edit</span> Editar ruta
+                </button>
+              )}
+              {puedeEliminarRuta && (
+                <button
+                  type="button"
+                  className="btn btn--danger btn--sm"
+                  onClick={() => { setErrorEliminarRuta(''); setRutaEliminando(rutaActiva); }}
+                >
+                  <span className="icon">delete</span> Eliminar ruta
+                </button>
+              )}
+            </div>
           </div>
 
           <section
@@ -451,6 +670,7 @@ export default function Rutas() {
             </div>
           )}
         </div>
+        {modalesCrud}
       </Layout>
     );
   }
@@ -641,6 +861,11 @@ export default function Rutas() {
                 >
                   <span className="icon">table_rows</span> Tabla CRUD
                 </button>
+                {puedeCrearRuta && (
+                  <Link to="/rutas/nueva" className="btn btn--sm">
+                    <span className="icon">add</span> Nueva ruta
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -788,16 +1013,36 @@ export default function Rutas() {
                     sortable: false,
                     searchable: false,
                     render: (r) => (
-                      <button
-                        type="button"
-                        className="btn btn--outline btn--sm"
-                        onClick={() => {
-                          setRutaActiva(r);
-                          setTabDetalle('descripcion');
-                        }}
-                      >
-                        Abrir ficha
-                      </button>
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn--outline btn--sm"
+                          onClick={() => {
+                            setRutaActiva(r);
+                            setTabDetalle('descripcion');
+                          }}
+                        >
+                          Abrir ficha
+                        </button>
+                        {puedeEditarRuta && (
+                          <button
+                            type="button"
+                            className="btn btn--forest btn--sm"
+                            onClick={() => abrirEditarRuta(r)}
+                          >
+                            Editar
+                          </button>
+                        )}
+                        {puedeEliminarRuta && (
+                          <button
+                            type="button"
+                            className="btn btn--danger btn--sm"
+                            onClick={() => { setErrorEliminarRuta(''); setRutaEliminando(r); }}
+                          >
+                            Eliminar
+                          </button>
+                        )}
+                      </div>
                     ),
                   },
                 ]}
@@ -853,6 +1098,7 @@ export default function Rutas() {
           </div>
         </div>
       </div>
+      {modalesCrud}
     </Layout>
   );
 }

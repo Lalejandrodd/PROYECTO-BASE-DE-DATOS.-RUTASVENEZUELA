@@ -28,7 +28,14 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/territorio" element={<Territorio />} />
         <Route path="/rutas" element={<Rutas />} />
-        <Route path="/rutas/nueva" element={<RutaNueva />} />
+        <Route
+          path="/rutas/nueva"
+          element={
+            <ProtectedRoute allowedRoles={['administrador', 'guia', 'visitante']}>
+              <RutaNueva />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/hitos" element={<Hitos />} />
         <Route path="/recorridos" element={<Recorridos />} />
         <Route path="/reportes" element={<Reportes />} />

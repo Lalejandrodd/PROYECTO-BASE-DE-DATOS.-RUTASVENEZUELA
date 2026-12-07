@@ -429,6 +429,55 @@ DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW
 EXECUTE FUNCTION fn_trg_rh1_hito_categoria();
 
+-- Normalización y control de catálogo de categorías en hito_categoria (evita duplicados/errores ortográficos)
+CREATE OR REPLACE FUNCTION fn_trg_validar_categoria_hito()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_cat VARCHAR(60);
+BEGIN
+    v_cat := LOWER(BTRIM(COALESCE(NEW.categoria_hito, '')));
+
+    IF v_cat <> ALL (ARRAY[
+        'arquitectura colonial',
+        'arquitectura contemporánea',
+        'bulevar costero',
+        'casco histórico',
+        'edificio institucional',
+        'edificio religioso',
+        'fortificación',
+        'hacienda histórica',
+        'iglesia',
+        'mirador',
+        'monumento histórico',
+        'monumento religioso',
+        'museo',
+        'obra de arte urbano',
+        'parque cultural',
+        'parque recreacional',
+        'patrimonio colonial',
+        'patrimonio industrial',
+        'patrimonio natural',
+        'plaza',
+        'sitio natural',
+        'turismo gastronómico'
+    ]) THEN
+        RAISE EXCEPTION 'Categoría inválida: "%". Debe pertenecer al catálogo oficial de categorías de hito.',
+            NEW.categoria_hito;
+    END IF;
+
+    NEW.categoria_hito := v_cat;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_validar_categoria_hito ON hito_categoria;
+CREATE TRIGGER trg_validar_categoria_hito
+BEFORE INSERT OR UPDATE OF categoria_hito ON hito_categoria
+FOR EACH ROW
+EXECUTE FUNCTION fn_trg_validar_categoria_hito();
+
 -- Cardinalidad (1,n) en incluye: toda ruta debe tener al menos un hito
 CREATE OR REPLACE FUNCTION fn_trg_ruta_min_incluye()
 RETURNS TRIGGER

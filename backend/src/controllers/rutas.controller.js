@@ -1,7 +1,7 @@
 // backend/src/controllers/rutas.controller.js
 import { query, withTransaction } from '../config/db.js';
 import { asyncHandler, ok, created, badRequest, conflict, notFoundError, idCompuesto } from '../utils/http.js';
-import { enriquecerRutas } from '../utils/imagenes.js';
+import { enriquecerRutas, asegurarImagenesHitos } from '../utils/imagenes.js';
 
 export const getRutas = asyncHandler(async (req, res) => {
   const { id_estado, id_municipio, tipo, nivel_dificultad } = req.query;
@@ -98,6 +98,11 @@ export const getRutas = asyncHandler(async (req, res) => {
     ? ordenadas.filter((r) => r.tipo.toLowerCase() === tipo.toLowerCase())
     : ordenadas;
 
+  await asegurarImagenesHitos(
+    resultado
+      .map((r) => ({ nombre_hito: r.hitos?.[0]?.nombre_hito, nombre_estado: r.nombre_estado }))
+      .filter((h) => h.nombre_hito)
+  );
   ok(res, enriquecerRutas(resultado));
 });
 

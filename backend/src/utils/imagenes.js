@@ -409,17 +409,49 @@ async function buscarEnWikimedia(nombreHito, nombreEstado = '') {
   return null;
 }
 
+const intentosRecientes = new Map();
+const TTL_INTENTO_MS = 10 * 60 * 1000;
+
 /** Busca en Wikimedia Commons un hito puntual si aún no tiene imagen asignada. */
 export async function sincronizarImagenHito(nombreHito, nombreEstado = '') {
   if (!nombreHito || IMAGENES_HITO[nombreHito] || cacheDinamica[nombreHito]) return;
+  const ultimoIntento = intentosRecientes.get(nombreHito);
+  if (ultimoIntento && Date.now() - ultimoIntento < TTL_INTENTO_MS) return;
+
   const encontrada = await buscarEnWikimedia(nombreHito, nombreEstado);
   if (encontrada) {
+    intentosRecientes.delete(nombreHito);
     cacheDinamica[nombreHito] = {
       ...encontrada,
       descripcion: `Hito patrimonial ubicado en ${nombreEstado || 'Venezuela'}.`,
     };
     guardarCacheDinamica();
+  } else {
+    intentosRecientes.set(nombreHito, Date.now());
   }
+}
+
+/**
+ * Sincroniza bajo demanda cualquier hito sin imagen (útil cuando se inserta
+ * directamente en PostgreSQL vía SQL sin pasar por createHito).
+ */
+export async function asegurarImagenesHitos(hitos = []) {
+  if (!Array.isArray(hitos) || hitos.length === 0) return;
+  const vistos = new Set();
+  const pendientes = [];
+  for (const h of hitos) {
+    const nombre = h?.nombre_hito;
+    if (!nombre || vistos.has(nombre)) continue;
+    vistos.add(nombre);
+    if (IMAGENES_HITO[nombre] || cacheDinamica[nombre]) continue;
+    const ultimoIntento = intentosRecientes.get(nombre);
+    if (ultimoIntento && Date.now() - ultimoIntento < TTL_INTENTO_MS) continue;
+    pendientes.push({ nombre_hito: nombre, nombre_estado: h.nombre_estado || '' });
+  }
+  if (pendientes.length === 0) return;
+  await Promise.all(
+    pendientes.map((h) => sincronizarImagenHito(h.nombre_hito, h.nombre_estado).catch(() => {}))
+  );
 }
 
 /** Al arrancar el servidor, sincroniza con Wikimedia todos los hitos nuevos en PostgreSQL. */

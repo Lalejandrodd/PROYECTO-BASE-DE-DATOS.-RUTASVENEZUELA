@@ -5,5 +5,26 @@
     "imagen_autor": "Rjcastillo",
     "imagen_licencia": "CC BY-SA 3.0",
     "descripcion": "Hito patrimonial ubicado en Venezuela."
+  },
+  "Villa Planchart": {
+    "imagen_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Waraira_Repano%2C_vista_desde_la_Villa_Planchart_%28Quinta_El_Cerrito%29.jpg/1280px-Waraira_Repano%2C_vista_desde_la_Villa_Planchart_%28Quinta_El_Cerrito%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "imagen_pagina": "https://commons.wikimedia.org/wiki/File:Waraira_Repano,_vista_desde_la_Villa_Planchart_(Quinta_El_Cerrito).jpg",
+    "imagen_autor": "Jonathan Alvarez C",
+    "imagen_licencia": "CC BY-SA 3.0",
+    "descripcion": "Hito patrimonial ubicado en Miranda."
+  },
+  "Museo de los Niños": {
+    "imagen_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Museo_de_los_ni%C3%B1os_CCS.JPG/1280px-Museo_de_los_ni%C3%B1os_CCS.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "imagen_pagina": "https://commons.wikimedia.org/wiki/File:Museo_de_los_ni%C3%B1os_CCS.JPG",
+    "imagen_autor": "Guillermo Ramos Flamerich",
+    "imagen_licencia": "CC BY-SA 3.0",
+    "descripcion": "Hito patrimonial ubicado en Distrito Capital."
+  },
+  "La Esfera de Soto": {
+    "imagen_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Esfera_Caracas_%22Jesus_Soto%22.jpg/1280px-Esfera_Caracas_%22Jesus_Soto%22.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "imagen_pagina": "https://commons.wikimedia.org/wiki/File:Esfera_Caracas_%22Jesus_Soto%22.jpg",
+    "imagen_autor": "AlejandraLopez23",
+    "imagen_licencia": "CC BY 3.0",
+    "descripcion": "Hito patrimonial ubicado en Miranda."
   }
 }

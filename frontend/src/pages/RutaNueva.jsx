@@ -15,7 +15,8 @@ const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 
 export default function RutaNueva() {
   const navigate = useNavigate();
-  const { token } = useAuth();
+  const { user, token } = useAuth();
+  const soloDinamica = user?.rol === 'visitante';
   const { data: estadosData, cargando: c1 } = useApi('/territorio/estados');
   const { data: municipiosData, cargando: c2 } = useApi('/territorio/municipios');
   const { data: hitosData, cargando: c3 } = useApi('/hitos');
@@ -26,7 +27,7 @@ export default function RutaNueva() {
   const hitos = hitosData ?? [];
   const rutas = rutasData ?? [];
 
-  const [tipo, setTipo] = useState('fija'); // 'fija' (admin o guía) | 'dinamica' (visitante)
+  const [tipo, setTipo] = useState(soloDinamica ? 'dinamica' : 'fija'); // 'fija' (admin o guía) | 'dinamica' (visitante)
   const [nombre, setNombre] = useState('');
   const [idEstado, setIdEstado] = useState('');
   const [idMunicipio, setIdMunicipio] = useState('');
@@ -101,7 +102,9 @@ export default function RutaNueva() {
       duracion_estimada: Number(duracion),
       nivel_dificultad: nivel,
       mejor_horario_inicio: horario,
-      ...(tipo === 'fija' ? { guia_curador: guiaCurador.trim() } : { preferencias_de_transporte: preferencias }),
+      ...(tipo === 'fija'
+        ? { guia_curador: guiaCurador.trim() }
+        : { id_visitante: user?.id_visitante, preferencias_de_transporte: preferencias }),
       hitos: secuencia.map((h, i) => ({
         orden_recorrido: i + 1,
         id_estado: h.id_estado,
