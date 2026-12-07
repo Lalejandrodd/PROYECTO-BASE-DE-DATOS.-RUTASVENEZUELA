@@ -25,6 +25,12 @@ npm-debug.log*
 *.dump
 *.backup
 
+# Recursos locales / guías / mockups
+RESOURCES/
+
+# Credenciales locales de base de datos (no subir a Git)
+database/.env
+
 # Editor / sistema
 .vscode/
 .idea/
