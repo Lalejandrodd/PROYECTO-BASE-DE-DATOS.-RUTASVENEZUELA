@@ -14,30 +14,26 @@ const ACTORES_REGISTRO = [
   {
     id: 'visitante',
     title: 'Soy un visitante',
-    desc: 'Turistas nacionales e internacionales (Cédula o Pasaporte · R27)',
+    desc: 'Turistas nacionales e internacionales (Cédula o Pasaporte)',
     icon: 'person',
-    rf: 'RF-01',
   },
   {
     id: 'guia',
     title: 'Soy un guía turístico',
-    desc: 'Guías acreditados y baquianos comunitarios (RTN + Licencia · R28)',
+    desc: 'Guías acreditados y baquianos comunitarios (RTN y Licencia)',
     icon: 'hiking',
-    rf: 'RF-02',
   },
   {
     id: 'comercio_aliado',
     title: 'Soy un comercio',
-    desc: 'Restaurantes, posadas, artesanías y aliados en ruta (RIF · R23)',
+    desc: 'Restaurantes, posadas, artesanías y aliados en ruta (RIF)',
     icon: 'storefront',
-    rf: 'RF-03',
   },
   {
     id: 'institucion',
     title: 'Soy una institución',
-    desc: 'Entes públicos patrimoniales y alcaldías (RIF Institucional · R31)',
+    desc: 'Entes públicos patrimoniales y alcaldías (RIF Institucional)',
     icon: 'account_balance',
-    rf: 'RF-04',
   },
 ];
 
@@ -296,7 +292,7 @@ export default function CrearCuenta() {
 
     if (user?.rol !== 'administrador' || !token) {
       setErrorMsg(
-        'RF-04: El alta de instituciones públicas requiere sesión activa de Administrador. Inicia sesión como administrador e inténtalo nuevamente.'
+        'El alta de instituciones públicas requiere sesión activa de Administrador. Inicia sesión como administrador e inténtalo nuevamente.'
       );
       return;
     }

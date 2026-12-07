@@ -293,6 +293,13 @@ export async function createIncidencia(payload = {}, user) {
       'Debes indicar fecha_deteccion, hora_deteccion y fecha_estimada_resolucion.'
     );
   }
+  const hoyLocal = new Date().toLocaleDateString('en-CA');
+  if (payload.fecha_deteccion > hoyLocal) {
+    throw createHttpError(
+      400,
+      'RI1: fecha_deteccion no puede ser superior a la fecha actual.'
+    );
+  }
   if (payload.fecha_estimada_resolucion < payload.fecha_deteccion) {
     throw createHttpError(
       400,

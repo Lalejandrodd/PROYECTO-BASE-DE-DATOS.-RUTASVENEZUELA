@@ -95,6 +95,11 @@ BEGIN
         RAISE EXCEPTION 'R26: El reportante % no corresponde a ningún visitante, guía ni institución registrada.', NEW.id_reportante;
     END IF;
 
+    IF NEW.fecha_deteccion > CURRENT_DATE THEN
+        RAISE EXCEPTION 'RI1: La fecha de detección (%) no puede ser superior a la fecha actual (%).',
+            NEW.fecha_deteccion, CURRENT_DATE;
+    END IF;
+
     -- RI1 y RI2: estado inicial según tipo de reportante y exigencia de verificación institucional
     IF NOT v_es_institucion THEN
         IF NEW.estado_incidencia = 'preliminar' AND NEW.rif_institucion_verifica IS NOT NULL THEN

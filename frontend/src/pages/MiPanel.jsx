@@ -529,7 +529,7 @@ function SeguridadAdminTab({ token }) {
       await authApi.updateEstadoCuenta(cuenta.rol, cuenta.identificador, nuevoEstado, token);
       setFeedback({
         type: 'success',
-        msg: `Estado de ${cuenta.identificador} actualizado a ${nuevoEstado} en seguridad.cuenta_usuario.`,
+        msg: `Estado de ${cuenta.identificador} actualizado a ${nuevoEstado}.`,
       });
       setReloadTick((t) => t + 1);
     } catch (err) {
@@ -942,7 +942,7 @@ export default function MiPanel({ initialTab = 'resumen' }) {
               <div className="welcome-hero">
                 <div>
                   <span className="badge badge--ok" style={{ marginBottom: '.55rem' }}>
-                    {user?.rolLabel} · {user?.pg_role}
+                    {user?.rolLabel}
                   </span>
                   <h1 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.15rem)', marginBottom: '.35rem' }}>
                     ¡Bienvenido, {primerNombre}!

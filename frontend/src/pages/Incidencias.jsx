@@ -188,6 +188,14 @@ export default function Incidencias({ initialTab = 'reportar' }) {
       });
       return;
     }
+    if (fechaDeteccion > todayIso()) {
+      setFeedback({
+        type: 'error',
+        title: 'Fecha de detección inválida',
+        message: 'La fecha de detección no puede ser superior a la fecha de hoy.',
+      });
+      return;
+    }
     if (fechaResolucion < fechaDeteccion) {
       setFeedback({
         type: 'error',
@@ -622,6 +630,7 @@ export default function Incidencias({ initialTab = 'reportar' }) {
                     type="date"
                     className="input-field"
                     value={fechaDeteccion}
+                    max={todayIso()}
                     onChange={(e) => setFechaDeteccion(e.target.value)}
                     required
                   />

@@ -183,6 +183,25 @@ describe('API HTTP Express — Auth, Roles y Reglas (sin BD)', () => {
       body: JSON.stringify({ aprobar: true }),
     });
     assert.equal(forbiddenRes.status, 403);
+
+    const futureDateRes = await fetch(`${baseUrl}/incidencias`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${visitorToken}`,
+      },
+      body: JSON.stringify({
+        nivel_de_severidad: 'medio',
+        narrativa: 'Prueba fecha futura',
+        fecha_deteccion: '2099-01-01',
+        hora_deteccion: '10:00:00',
+        fecha_estimada_resolucion: '2099-01-05',
+        id_via: 1,
+      }),
+    });
+    assert.equal(futureDateRes.status, 400);
+    const futureBody = await futureDateRes.json();
+    assert.match(futureBody.error?.message ?? futureBody.error, /fecha_deteccion/);
   });
 
   it('POST /api/evaluaciones con calificación inválida (RD9 = 9) responde 400 antes de tocar BD', async () => {
