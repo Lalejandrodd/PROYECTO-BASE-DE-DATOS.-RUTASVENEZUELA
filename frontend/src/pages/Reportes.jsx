@@ -242,9 +242,12 @@ export default function Reportes() {
     window.open(url, '_blank', 'noopener');
   };
 
-  // Los reportes de la institución y del administrador están en su propia página.
+  // Los reportes de otros roles tienen sus vistas operativas dedicadas.
   if (rolUrl === 'institucion' || rolUrl === 'administrador') {
     return <Navigate to={`/reportes/gestion?grupo=${rolUrl === 'administrador' ? 'RA' : 'RI'}`} replace />;
+  }
+  if (rolUrl === 'guia' || rolUrl === 'comercio' || rolUrl === 'comercio_aliado') {
+    return <Navigate to={`/mis-reportes?grupo=${rolUrl === 'guia' ? 'RG' : 'RC'}`} replace />;
   }
 
   return (

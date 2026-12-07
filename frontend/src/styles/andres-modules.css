@@ -186,12 +186,25 @@
   border: 1px solid rgba(14, 20, 16, 0.12);
 }
 
+.inst-step.is-disabled {
+  opacity: 0.55;
+  background: rgba(14, 20, 16, 0.03);
+}
+
 .inst-step h4 {
   margin: 0 0 0.65rem;
   font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--c-forest);
+}
+
+.btn:disabled,
+.btn[disabled] {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+  filter: grayscale(40%);
 }
 
 /* Selector interactivo de estrellas (W24) */

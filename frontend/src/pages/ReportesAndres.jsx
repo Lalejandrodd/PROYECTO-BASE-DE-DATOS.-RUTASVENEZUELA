@@ -1,7 +1,7 @@
 // Centro de Reportes Estratégicos RG-01..05 y RC-01..05 | Autor: Andrés E. Gil B. (Equipo 9)
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
-import PanelShell from '../components/panel/PanelShell';
 import {
   EmptyState,
   ErrorState,
@@ -10,19 +10,100 @@ import {
 } from '../components/feedback/StatusFeedback';
 import { reportesAndresApi } from '../api/andresApi';
 import { useAuth } from '../context/AuthContext';
+import '../styles/views.css';
+import '../styles/andres-modules.css';
+import bannerReportes from '../assets/bg-hacienda-la-trinidad.jpg';
 
 const CATALOGO_REPORTES_UI = [
-  { codigo: 'RG-01', rol: 'guia', titulo: 'Agenda de experiencias y cupos' },
-  { codigo: 'RG-02', rol: 'guia', titulo: 'Desempeño de mis rutas' },
-  { codigo: 'RG-03', rol: 'guia', titulo: 'Ingresos por credenciales validadas' },
-  { codigo: 'RG-04', rol: 'guia', titulo: 'Incidencias activas en mis rutas' },
-  { codigo: 'RG-05', rol: 'guia', titulo: 'Perfil de los visitantes de mis rutas' },
-  { codigo: 'RC-01', rol: 'comercio_aliado', titulo: 'Rendimiento de experiencias promocionales' },
-  { codigo: 'RC-02', rol: 'comercio_aliado', titulo: 'Conciliación de canjes' },
-  { codigo: 'RC-03', rol: 'comercio_aliado', titulo: 'Tráfico de visitantes en mis rutas' },
-  { codigo: 'RC-04', rol: 'comercio_aliado', titulo: 'Perfil del cliente' },
-  { codigo: 'RC-05', rol: 'comercio_aliado', titulo: 'Alertas de vencimiento y cupo' },
+  {
+    codigo: 'RG-01',
+    grupo: 'RG',
+    rol: 'guia',
+    titulo: 'Agenda de experiencias y cupos',
+    descripcion: 'Seguimiento de experiencias asignadas, fechas de vigencia, cupos vendidos, porcentaje de ocupación y credenciales emitidas por canjear.',
+  },
+  {
+    codigo: 'RG-02',
+    grupo: 'RG',
+    rol: 'guia',
+    titulo: 'Desempeño de mis rutas',
+    descripcion: 'Indicadores de recorridos completados, calificación promedio, seguridad percibida, duración real y total de reseñas verificadas por ruta.',
+  },
+  {
+    codigo: 'RG-03',
+    grupo: 'RG',
+    rol: 'guia',
+    titulo: 'Ingresos por credenciales validadas',
+    descripcion: 'Resumen financiero de credenciales efectivamente canjeadas, beneficio promedio e ingresos netos generados por experiencia y ruta.',
+  },
+  {
+    codigo: 'RG-04',
+    grupo: 'RG',
+    rol: 'guia',
+    titulo: 'Incidencias activas en mis rutas',
+    descripcion: 'Alertas operativas activas o vencidas que afectan hitos y tramos donde operas, clasificadas por nivel de severidad.',
+  },
+  {
+    codigo: 'RG-05',
+    grupo: 'RG',
+    rol: 'guia',
+    titulo: 'Perfil de los visitantes de mis rutas',
+    descripcion: 'Distribución demográfica de visitantes atendidos por país de origen, rango etario y nivel de condición física.',
+  },
+  {
+    codigo: 'RC-01',
+    grupo: 'RC',
+    rol: 'comercio_aliado',
+    titulo: 'Rendimiento de experiencias promocionales',
+    descripcion: 'Desempeño comercial de tus promociones activas, tasas de emisión vs. canje, ocupación de cupos e ingresos atribuidos.',
+  },
+  {
+    codigo: 'RC-02',
+    grupo: 'RC',
+    rol: 'comercio_aliado',
+    titulo: 'Conciliación de canjes',
+    descripcion: 'Detalle auditable de credenciales canjeadas por visitante, código único, descuento aplicado y cuenta bancaria registrada para liquidación.',
+  },
+  {
+    codigo: 'RC-03',
+    grupo: 'RC',
+    rol: 'comercio_aliado',
+    titulo: 'Tráfico de visitantes en mis rutas',
+    descripcion: 'Flujo de recorridos y pasos de visitantes en las rutas asociadas a tu comercio aliado dentro del período consultado.',
+  },
+  {
+    codigo: 'RC-04',
+    grupo: 'RC',
+    rol: 'comercio_aliado',
+    titulo: 'Perfil del cliente',
+    descripcion: 'Caracterización de los visitantes que canjean tus credenciales según país de procedencia, edad y preferencia de recorrido.',
+  },
+  {
+    codigo: 'RC-05',
+    grupo: 'RC',
+    rol: 'comercio_aliado',
+    titulo: 'Alertas de vencimiento y cupo',
+    descripcion: 'Semáforo preventivo de experiencias próximas a vencer o con alta ocupación de cupos según ventana de días y umbral definidos.',
+  },
 ];
+
+const GRUPOS_META = {
+  RG: {
+    titulo: 'Reportes del Guía',
+    subtitulo: 'Agenda de experiencias, desempeño de rutas, ingresos por credenciales validadas, incidencias activas y perfil de visitantes (RG-01 a RG-05).',
+    catalogoTitulo: 'Catálogo RG',
+  },
+  RC: {
+    titulo: 'Reportes del Comercio',
+    subtitulo: 'Rendimiento promocional, conciliación de canjes, tráfico de visitantes en rutas, perfil del cliente y alertas de cupo (RC-01 a RC-05).',
+    catalogoTitulo: 'Catálogo RC',
+  },
+  ALL: {
+    titulo: 'Reportes de Guía y Comercio',
+    subtitulo: 'Consulta consolidada de los reportes operativos para guías turísticos (RG-01 a RG-05) y comercios aliados (RC-01 a RC-05).',
+    catalogoTitulo: 'Catálogo RG / RC',
+  },
+};
 
 const SEMAFORO_BADGE = {
   Rojo: 'badge--danger',
@@ -66,16 +147,38 @@ function DistributionList({ title, rows = [] }) {
 
 export default function ReportesAndres() {
   const { user, token } = useAuth();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+
+  const grupo = useMemo(() => {
+    if (user?.rol === 'guia') return 'RG';
+    if (user?.rol === 'comercio_aliado') return 'RC';
+    const grupoQuery = (searchParams.get('grupo') || '').toUpperCase();
+    if (grupoQuery === 'RG' || grupoQuery === 'RC') return grupoQuery;
+    if (location.pathname.includes('/guia/reportes')) return 'RG';
+    if (location.pathname.includes('/comercio/reportes')) return 'RC';
+    return 'ALL';
+  }, [user?.rol, searchParams, location.pathname]);
+
+  const grupoMeta = GRUPOS_META[grupo] ?? GRUPOS_META.ALL;
 
   const allowedReports = useMemo(() => {
-    if (user?.rol === 'administrador') return CATALOGO_REPORTES_UI;
-    return CATALOGO_REPORTES_UI.filter((r) => r.rol === user?.rol);
-  }, [user?.rol]);
+    if (grupo === 'RG' || grupo === 'RC') {
+      return CATALOGO_REPORTES_UI.filter((r) => r.grupo === grupo);
+    }
+    return CATALOGO_REPORTES_UI;
+  }, [grupo]);
 
-  const [selectedCodigo, setSelectedCodigo] = useState(allowedReports[0]?.codigo ?? 'RG-01');
+  const codigoUrl = (searchParams.get('codigo') || '').toUpperCase();
+  const [selectedCodigo, setSelectedCodigo] = useState(() =>
+    allowedReports.some((r) => r.codigo === codigoUrl)
+      ? codigoUrl
+      : (allowedReports[0]?.codigo ?? 'RG-01')
+  );
   const activeCodigo = allowedReports.some((r) => r.codigo === selectedCodigo)
     ? selectedCodigo
     : (allowedReports[0]?.codigo ?? 'RG-01');
+  const activeReport = allowedReports.find((r) => r.codigo === activeCodigo) ?? allowedReports[0];
 
   const [desde, setDesde] = useState('2026-01-01');
   const [hasta, setHasta] = useState('2027-06-30');
@@ -185,58 +288,56 @@ export default function ReportesAndres() {
   };
 
   return (
-    <Layout>
-      <div className="wrap">
-        <PanelShell>
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '1rem' }}>
-            <div>
-              <h1 style={{ fontSize: '1.7rem', marginBottom: '.25rem' }}>
-                Centro de Reportes Estratégicos ({activeCodigo})
-              </h1>
-              <p style={{ margin: 0, color: 'rgba(14,20,16,.7)' }}>
-                Reportes asignados en 1.ª Entrega para <strong>Guía (RG-01..05)</strong> y <strong>Comercio Aliado (RC-01..05)</strong> en PostgreSQL · Autor: Andrés E. Gil B.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn--sm"
-              disabled={exporting || loading || !reportData}
-              onClick={handleExportPdf}
-            >
-              <span className="icon">picture_as_pdf</span>
-              {exporting ? 'Generando PDF...' : `Exportar ${activeCodigo} (PDF)`}
-            </button>
+    <Layout flush>
+      <section
+        className="page-banner page-banner--full"
+        style={{ '--banner-img': `url(${bannerReportes})` }}
+      >
+        <div className="page-banner__inner wrap">
+          <div className="page-banner__content">
+            <h1 className="page-banner__title">{grupoMeta.titulo}</h1>
+            <p className="page-banner__sub">{grupoMeta.subtitulo}</p>
           </div>
+        </div>
+      </section>
 
-          {exportStatus && (
-            <StatusFeedback
-              type={exportStatus.type}
-              title={exportStatus.title}
-              message={exportStatus.msg}
-            />
+      <div className="wrap explorer-layout" style={{ paddingBlock: '2rem' }}>
+        <aside className="filter-panel" aria-label="Catálogo de reportes">
+          <h2 className="filter-panel__title">{grupoMeta.catalogoTitulo}</h2>
+          <ul className="territory-list" style={{ maxHeight: 'none' }}>
+            {allowedReports.map((rep) => (
+              <li key={rep.codigo}>
+                <button
+                  type="button"
+                  className={`territory-item${activeCodigo === rep.codigo ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setSelectedCodigo(rep.codigo);
+                    setExportStatus(null);
+                  }}
+                >
+                  <span className="territory-item__main">
+                    <strong>{rep.codigo}</strong>
+                    <span className="territory-item__ctx">{rep.titulo}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+
+        <section className="detail-panel">
+          <span className="badge badge--warn">{activeCodigo}</span>
+          <h2 style={{ fontSize: '1.4rem', margin: '.5rem 0 .25rem' }}>
+            {activeReport?.titulo ?? `Reporte ${activeCodigo}`}
+          </h2>
+          {activeReport?.descripcion && (
+            <p style={{ marginTop: 0, color: 'rgba(14,20,16,.72)' }}>
+              {activeReport.descripcion}
+            </p>
           )}
 
-          {/* Selector de reportes permitidos según el rol */}
-          <div className="tabs-bar" role="tablist" aria-label="Reportes disponibles para el rol">
-            {allowedReports.map((rep) => (
-              <button
-                key={rep.codigo}
-                type="button"
-                role="tab"
-                aria-selected={activeCodigo === rep.codigo}
-                className={`tab-btn${activeCodigo === rep.codigo ? ' is-active' : ''}`}
-                onClick={() => {
-                  setSelectedCodigo(rep.codigo);
-                  setExportStatus(null);
-                }}
-              >
-                {rep.codigo} · {rep.titulo}
-              </button>
-            ))}
-          </div>
-
           {/* Barra de parámetros */}
-          <div className="toolbar">
+          <div className="toolbar" style={{ marginBottom: '1rem' }}>
             <div className="toolbar__controls">
               {activeCodigo !== 'RC-05' && activeCodigo !== 'RG-04' && (
                 <>
@@ -319,6 +420,34 @@ export default function ReportesAndres() {
               )}
             </div>
           </div>
+
+          <div style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap', margin: '0 0 1.25rem' }}>
+            <button
+              type="button"
+              className="btn btn--forest btn--sm"
+              onClick={recargar}
+              disabled={loading}
+            >
+              <span className="icon">refresh</span> Actualizar
+            </button>
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              disabled={exporting || loading || !reportData}
+              onClick={handleExportPdf}
+            >
+              <span className="icon">picture_as_pdf</span>
+              {exporting ? 'Generando PDF...' : `Exportar ${activeCodigo} (PDF)`}
+            </button>
+          </div>
+
+          {exportStatus && (
+            <StatusFeedback
+              type={exportStatus.type}
+              title={exportStatus.title}
+              message={exportStatus.msg}
+            />
+          )}
 
           {loading && <LoadingState message={`Consultando datos reales de ${activeCodigo} en PostgreSQL...`} />}
           {!loading && error && (
@@ -738,7 +867,7 @@ export default function ReportesAndres() {
               )}
             </>
           )}
-        </PanelShell>
+        </section>
       </div>
     </Layout>
   );

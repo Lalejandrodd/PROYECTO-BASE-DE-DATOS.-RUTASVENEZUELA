@@ -63,14 +63,14 @@ export default function Login() {
       if (!nroDoc.trim()) return 'Ingresa el número de documento del visitante.';
       // RU7: una cédula solo contiene dígitos y su valor es mayor que cero
       if (tipoDoc === 'cédula' && !/^[0-9]*[1-9][0-9]*$/.test(nroDoc.trim())) {
-        return 'Restricción RU7: Si el tipo de documento es «cédula», el número solo debe contener dígitos y ser mayor que cero.';
+        return 'Si el tipo de documento es «cédula», el número solo debe contener dígitos y ser mayor que cero.';
       }
     } else if (rol === 'guia') {
       if (!nroRtn.trim() || !licencia.trim()) {
         return 'Ingresa tanto el número de Registro Turístico Nacional (RTN) como el código de licencia del guía.';
       }
     } else if (rol === 'comercio_aliado' || rol === 'institucion') {
-      if (!rif.trim()) return 'Ingresa el RIF oficial (ej. J-30123456-7 o G-20000002-5).';
+      if (!rif.trim()) return 'Ingresa el RIF oficial (ej. J-00000000-0 o G-00000000-0).';
     } else if (rol === 'administrador') {
       if (!adminUser.trim()) return 'Ingresa el identificador de administrador.';
     }
@@ -118,9 +118,7 @@ export default function Login() {
     try {
       const res = await authApi.login(payload);
       login(res.user, res.token);
-      setSuccessMsg(
-        `Sesión iniciada como ${res.user.nombre} (${res.user.rolLabel} → Rol BD: ${res.user.pg_role}).`
-      );
+      setSuccessMsg(`Sesión iniciada como ${res.user.nombre} (${res.user.rolLabel}).`);
       const dest = location.state?.from || '/panel';
       navigate(dest, { replace: true });
     } catch (apiErr) {
@@ -193,7 +191,7 @@ export default function Login() {
             {successMsg && (
               <StatusFeedback
                 type="success"
-                title="Autenticación correcta (RF-05)"
+                title="Autenticación correcta"
                 message={successMsg}
               />
             )}
@@ -227,7 +225,7 @@ export default function Login() {
                         value={nroDoc}
                         onChange={(e) => setNroDoc(e.target.value)}
                         placeholder={
-                          tipoDoc === 'cédula' ? 'Ej. 10000000' : 'Ej. AB123456'
+                          tipoDoc === 'cédula' ? 'Ej. 00000000' : 'Ej. AA000000'
                         }
                         required
                       />
@@ -262,7 +260,7 @@ export default function Login() {
                         type="text"
                         value={licencia}
                         onChange={(e) => setLicencia(e.target.value)}
-                        placeholder="Ej. LIC-2025-0000"
+                        placeholder="Ej. LIC-0000-0000"
                         required
                       />
                     </div>
@@ -309,7 +307,7 @@ export default function Login() {
                       type="text"
                       value={adminUser}
                       onChange={(e) => setAdminUser(e.target.value)}
-                      placeholder="Ej. ADMIN-00"
+                      placeholder="Ej. ADMIN-000"
                       required
                     />
                   </div>
@@ -353,10 +351,6 @@ export default function Login() {
                   />
                   <span>Recordarme</span>
                 </label>
-
-                <span style={{ fontSize: '.82rem', color: 'rgba(14,20,16,.6)' }}>
-                  Rol PostgreSQL: <code>{ROLES_LOGIN.find((r) => r.id === rol)?.pgRole}</code>
-                </span>
               </div>
 
               <button
@@ -367,13 +361,6 @@ export default function Login() {
                 {loading ? 'Verificando credenciales...' : 'Iniciar sesión'}
               </button>
             </form>
-
-            <div className="auth-rule-note">
-              <strong>Regla del sistema (RF-05 / RU6–RU8):</strong> El
-              identificador cambia según el rol elegido: Visitante (tipo y
-              número de documento), Guía (número RTN y código de licencia),
-              Comercio aliado e Institución (RIF).
-            </div>
 
             <div className="auth-footer-links">
               <div>

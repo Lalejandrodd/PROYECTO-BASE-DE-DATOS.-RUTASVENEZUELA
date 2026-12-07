@@ -188,6 +188,14 @@ export default function Incidencias({ initialTab = 'reportar' }) {
       });
       return;
     }
+    if (fechaDeteccion > todayIso()) {
+      setFeedback({
+        type: 'error',
+        title: 'Fecha de detección inválida',
+        message: 'La fecha de detección no puede ser superior a la fecha de hoy.',
+      });
+      return;
+    }
     if (fechaResolucion < fechaDeteccion) {
       setFeedback({
         type: 'error',
@@ -622,6 +630,7 @@ export default function Incidencias({ initialTab = 'reportar' }) {
                     type="date"
                     className="input-field"
                     value={fechaDeteccion}
+                    max={todayIso()}
                     onChange={(e) => setFechaDeteccion(e.target.value)}
                     required
                   />
@@ -1029,8 +1038,19 @@ export default function Incidencias({ initialTab = 'reportar' }) {
                     </p>
 
                     <div className="inst-steps">
-                      <div className="inst-step">
-                        <h4>1 · Verificar (VERIFICA · RF-71)</h4>
+                      <div
+                        className={`inst-step${
+                          incidenciaSel.estado_incidencia !== 'preliminar' ? ' is-disabled' : ''
+                        }`}
+                      >
+                        <h4>
+                          1 · Verificar (VERIFICA · RF-71)
+                          {incidenciaSel.estado_incidencia !== 'preliminar' && (
+                            <span style={{ fontWeight: 400, marginLeft: '.45rem', textTransform: 'none' }}>
+                              — Solo aplica en estado preliminar
+                            </span>
+                          )}
+                        </h4>
                         <div className="form-grid">
                           <div className="form-field" style={{ marginBottom: '.5rem' }}>
                             <label>Severidad ratificada</label>
@@ -1076,8 +1096,21 @@ export default function Incidencias({ initialTab = 'reportar' }) {
                         </div>
                       </div>
 
-                      <div className="inst-step">
-                        <h4>2 · Prórroga (si está activo · RF-72 / RI7)</h4>
+                      <div
+                        className={`inst-step${
+                          !['activo', 'vencido'].includes(incidenciaSel.estado_incidencia)
+                            ? ' is-disabled'
+                            : ''
+                        }`}
+                      >
+                        <h4>
+                          2 · Prórroga (activo o vencido · RF-72 / RI7)
+                          {!['activo', 'vencido'].includes(incidenciaSel.estado_incidencia) && (
+                            <span style={{ fontWeight: 400, marginLeft: '.45rem', textTransform: 'none' }}>
+                              — No disponible en este estado
+                            </span>
+                          )}
+                        </h4>
                         <div className="form-grid">
                           <div className="form-field" style={{ marginBottom: '.5rem' }}>
                             <label>Fecha prórroga</label>
@@ -1086,7 +1119,7 @@ export default function Incidencias({ initialTab = 'reportar' }) {
                               className="input-field"
                               value={fechaProrroga}
                               onChange={(e) => setFechaProrroga(e.target.value)}
-                              disabled={incidenciaSel.estado_incidencia !== 'activo'}
+                              disabled={!['activo', 'vencido'].includes(incidenciaSel.estado_incidencia)}
                             />
                           </div>
                           <div className="form-field" style={{ marginBottom: '.5rem' }}>
@@ -1097,22 +1130,39 @@ export default function Incidencias({ initialTab = 'reportar' }) {
                               value={justProrroga}
                               onChange={(e) => setJustProrroga(e.target.value)}
                               placeholder="Motivo oficial..."
-                              disabled={incidenciaSel.estado_incidencia !== 'activo'}
+                              disabled={!['activo', 'vencido'].includes(incidenciaSel.estado_incidencia)}
                             />
                           </div>
                         </div>
                         <button
                           type="button"
                           className="btn btn--outline btn--sm"
-                          disabled={submitting || !esInstitucion || incidenciaSel.estado_incidencia !== 'activo'}
+                          disabled={
+                            submitting ||
+                            !esInstitucion ||
+                            !['activo', 'vencido'].includes(incidenciaSel.estado_incidencia)
+                          }
                           onClick={concederProrroga}
                         >
                           Conceder prórroga
                         </button>
                       </div>
 
-                      <div className="inst-step">
-                        <h4>3 · Cierre formal (CIERRA · RF-73 / RI5)</h4>
+                      <div
+                        className={`inst-step${
+                          !['activo', 'vencido'].includes(incidenciaSel.estado_incidencia)
+                            ? ' is-disabled'
+                            : ''
+                        }`}
+                      >
+                        <h4>
+                          3 · Cierre formal (CIERRA · RF-73 / RI5)
+                          {!['activo', 'vencido'].includes(incidenciaSel.estado_incidencia) && (
+                            <span style={{ fontWeight: 400, marginLeft: '.45rem', textTransform: 'none' }}>
+                              — No disponible en este estado
+                            </span>
+                          )}
+                        </h4>
                         <div style={{ display: 'flex', gap: '.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
                           <input
                             type="date"

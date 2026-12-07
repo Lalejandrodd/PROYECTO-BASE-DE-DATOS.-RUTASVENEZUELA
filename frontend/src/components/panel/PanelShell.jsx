@@ -1,5 +1,4 @@
 // Shell compartido de Mi Panel con sidebar verde bosque (diseno-ui-mockups.jpg) | Autor: Andrés E. Gil B. (Equipo 9)
-import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import '../../styles/views.css';
@@ -26,10 +25,7 @@ export default function PanelShell({ children }) {
     { to: '/pasaporte', icon: 'explore', label: 'Mi pasaporte' },
     { to: '/credenciales', icon: 'qr_code_2', label: 'Mis credenciales' },
     ...(puedeValidar
-      ? [
-          { to: '/validar-credencial', icon: 'qr_code_scanner', label: 'Validar credencial' },
-          { to: '/mis-reportes', icon: 'assessment', label: 'Mis reportes' },
-        ]
+      ? [{ to: '/validar-credencial', icon: 'qr_code_scanner', label: 'Validar credencial' }]
       : []),
     { to: '/incidencias', icon: 'report_problem', label: 'Incidencias' },
     { to: '/resenas', icon: 'rate_review', label: 'Mis evaluaciones' },
@@ -51,7 +47,7 @@ export default function PanelShell({ children }) {
           <strong style={{ fontSize: '1.02rem' }}>{user?.nombre}</strong>
           <span className="panel-role-pill">{user?.rolLabel}</span>
           <small style={{ opacity: 0.78, fontSize: '.76rem' }}>
-            {user?.identificador} · <code>{user?.pg_role}</code>
+            {user?.identificador}
           </small>
         </div>
 
