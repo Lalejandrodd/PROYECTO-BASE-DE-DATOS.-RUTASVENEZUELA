@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Ejecuta 00_roles_y_bd.sql y el script consolidado RESOURCES\rutasvenezuela_scripts_01_a_15.sql sobre PostgreSQL.
+  Ejecuta 00_roles_y_bd.sql y el script consolidado database\rutasvenezuela_scripts_01_a_15.sql sobre PostgreSQL.
   Lee variables opcionales desde database\.env y pide la clave una sola vez si falta.
 .EXAMPLE
   .\database\run2.ps1 -PgUser postgres -PgPort 5432
@@ -16,7 +16,6 @@ param(
 $ErrorActionPreference = "Stop"
 
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$rootDir = Split-Path -Parent $dir
 $envFile = Join-Path $dir ".env"
 $dotEnv = @{}
 
@@ -66,7 +65,7 @@ if (-not $psql) {
   exit 1
 }
 
-$consolidated = Join-Path $rootDir "RESOURCES\rutasvenezuela_scripts_01_a_15.sql"
+$consolidated = Join-Path $dir "rutasvenezuela_scripts_01_a_15.sql"
 if (-not (Test-Path $consolidated)) {
   Write-Error "No se encontro el script consolidado en '$consolidated'."
   exit 1
@@ -90,7 +89,7 @@ Write-Host "==> 00_roles_y_bd.sql (superusuarios y BD '$PgDb')..." -ForegroundCo
 & $psql -v ON_ERROR_STOP=1 -h $PgHost -p $PgPort -U $PgUser -d postgres -f (Join-Path $dir "00_roles_y_bd.sql")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host "==> Ejecutando script consolidado RESOURCES\rutasvenezuela_scripts_01_a_15.sql (01 a 15)..." -ForegroundColor Green
+Write-Host "==> Ejecutando script consolidado database\rutasvenezuela_scripts_01_a_15.sql (01 a 15)..." -ForegroundColor Green
 & $psql -v ON_ERROR_STOP=1 -h $PgHost -p $PgPort -U $PgUser -d $PgDb -f $consolidated
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
